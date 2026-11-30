@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { supabase } from "@/lib/supabase"
 import QRCodeComponent from "@/components/QRCodeComponent"
+import LoadErrorState from "@/components/LoadErrorState"
 import { CIUDADES_URUGUAY } from "@/lib/uruguayCities"
 
 export default function ClienteDetallePage() {
@@ -14,6 +15,7 @@ export default function ClienteDetallePage() {
   const clienteId = Array.isArray(params.id) ? params.id[0] : params.id
 
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [cliente, setCliente] = useState(null)
   const [equipos, setEquipos] = useState([])
   const [tramites, setTramites] = useState([])
@@ -148,6 +150,7 @@ export default function ClienteDetallePage() {
 
   const cargarDatos = useCallback(async () => {
     setLoading(true)
+    setLoadFailed(false)
 
     try {
       const [clienteRes, equiposResOrdered, tramitesResOrdered] = await Promise.all([
@@ -159,6 +162,11 @@ export default function ClienteDetallePage() {
           .eq("cliente_id", clienteId)
           .order("created_at", { ascending: false }),
       ])
+
+      if (clienteRes.error && clienteRes.error.code !== "PGRST116") {
+        setLoadFailed(true)
+        return
+      }
 
       if (!clienteRes.data) {
         router.push("/clientes")
@@ -195,7 +203,7 @@ export default function ClienteDetallePage() {
       })
     } catch (error) {
       console.error("Error cargando detalle del cliente:", error)
-      router.push("/clientes")
+      setLoadFailed(true)
     } finally {
       setLoading(false)
     }
@@ -367,6 +375,7 @@ export default function ClienteDetallePage() {
     )
   }
 
+  if (!cliente && loadFailed) return <LoadErrorState title="No se pudo cargar el cliente" description="Revisa tu conexión o tus permisos e inténtalo nuevamente." backHref="/clientes" backLabel="Volver a clientes" onRetry={() => void cargarDatos()} />
   if (!cliente) return null
 
   return (
