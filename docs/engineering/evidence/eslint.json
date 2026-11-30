@@ -1,0 +1,79 @@
+[
+  {
+    "file": "app/admin/page.tsx",
+    "errorCount": 1,
+    "warningCount": 0,
+    "messages": [
+      {
+        "ruleId": "react-hooks/set-state-in-effect",
+        "severity": 2,
+        "line": 97,
+        "column": 10,
+        "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+      }
+    ]
+  },
+  {
+    "file": "app/auth/page.tsx",
+    "errorCount": 1,
+    "warningCount": 0,
+    "messages": [
+      {
+        "ruleId": "react-hooks/set-state-in-effect",
+        "severity": 2,
+        "line": 77,
+        "column": 21,
+        "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+      }
+    ]
+  },
+  {
+    "file": "app/clientes/[id]/page.js",
+    "errorCount": 1,
+    "warningCount": 0,
+    "messages": [
+      {
+        "ruleId": "react-hooks/set-state-in-effect",
+        "severity": 2,
+        "line": 206,
+        "column": 5,
+        "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+      }
+    ]
+  },
+  {
+    "file": "app/clientes/page.js",
+    "errorCount": 2,
+    "warningCount": 0,
+    "messages": [
+      {
+        "ruleId": "react-hooks/set-state-in-effect",
+        "severity": 2,
+        "line": 163,
+        "column": 5,
+        "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+      },
+      {
+        "ruleId": "react-hooks/set-state-in-effect",
+        "severity": 2,
+        "line": 206,
+        "column": 7,
+        "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+      }
+    ]
+  },
+  {
+    "file": "app/page.tsx",
+    "errorCount": 1,
+    "warningCount": 0,
+    "messages": [
+      {
+        "ruleId": "react-hooks/set-state-in-effect",
+        "severity": 2,
+        "line": 172,
+        "column": 21,
+        "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+      }
+    ]
+  }
+]

@@ -1,11 +1,6 @@
 // Service Worker para PowerCool PWA
-const CACHE_NAME = 'powercool-v4';
-const urlsToCache = [
-  '/',
-  '/equipos',
-  '/clientes',
-  '/tramites'
-];
+const CACHE_NAME = 'powercool-static-v5';
+const urlsToCache = ['/icon-192.png', '/icon-512.png'];
 
 // Instalación del Service Worker
 self.addEventListener('install', (event) => {
@@ -23,7 +18,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
+          if (cacheName.startsWith('powercool-') && cacheName !== CACHE_NAME) {
             return caches.delete(cacheName);
           }
         })
@@ -46,7 +41,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // La autenticacion debe ir siempre directa a red para no interferir con tokens, redirects o hashes.
-  if (url.pathname.startsWith('/auth') || url.pathname.startsWith('/escanear-qr')) {
+  if (!(url.pathname.startsWith('/_next/static/') || urlsToCache.includes(url.pathname))) {
     return;
   }
 
@@ -59,9 +54,9 @@ self.addEventListener('fetch', (event) => {
 
         if (response.ok) {
           const responseToCache = response.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => {
+            return cache.put(event.request, responseToCache);
+          }));
         }
 
         return response;
@@ -70,14 +65,6 @@ self.addEventListener('fetch', (event) => {
         const cachedResponse = await caches.match(event.request);
         if (cachedResponse) {
           return cachedResponse;
-        }
-
-        // Fallback para navegación offline
-        if (event.request.mode === 'navigate') {
-          const home = await caches.match('/');
-          if (home) {
-            return home;
-          }
         }
 
         return new Response('Sin conexion', {
