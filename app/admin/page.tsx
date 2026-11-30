@@ -211,7 +211,7 @@ export default function AdminPage() {
             <section aria-labelledby="matrix-title" className="overflow-hidden rounded-xl border border-slate-200 bg-white">
               <div className="border-b border-slate-200 px-5 py-4">
                 <h2 id="matrix-title" className="text-base font-semibold text-slate-950">Permisos por rol</h2>
-                <p className="mt-1 text-sm text-slate-500">Activa o desactiva el acceso de cada rol a los módulos.</p>
+                <p className="mt-1 text-sm text-slate-500">Activa o desactiva el acceso de cada rol a los módulos. Administrador conserva siempre acceso completo.</p>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-sm">
@@ -234,8 +234,10 @@ export default function AdminPage() {
                           <span className="text-xs text-slate-500">{module.description}</span>
                         </th>
                         {ROLE_OPTIONS.map((option) => {
-                          const enabled = !!buildPermissionMap(permissionsRows, option.value)[module.key]
-                          const locked = roleLocked(option.value)
+                          // El rol admin es de recuperación: siempre tiene acceso total (contrato Codex).
+                          const isRecoveryRole = option.value === "admin"
+                          const enabled = isRecoveryRole || !!buildPermissionMap(permissionsRows, option.value)[module.key]
+                          const locked = isRecoveryRole || roleLocked(option.value)
                           const roleLabel = option.label
                           return (
                             <td key={option.value} className="px-4 py-3 text-center">
@@ -244,7 +246,7 @@ export default function AdminPage() {
                                 role="switch"
                                 aria-checked={enabled}
                                 aria-label={`${module.label} para ${roleLabel}`}
-                                title={locked ? "No tienes permiso para cambiar este rol" : undefined}
+                                title={isRecoveryRole ? "El rol Administrador siempre tiene acceso completo" : locked ? "No tienes permiso para cambiar este rol" : undefined}
                                 onClick={() => updatePermission(option.value, module.key, !enabled)}
                                 disabled={locked || busy}
                                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${enabled ? "bg-blue-600" : "bg-slate-300"}`}
