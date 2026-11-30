@@ -31,7 +31,7 @@ Severidad: **P0** pérdida o corrupción de datos / flujo roto · **P1** el usua
 | `/admin` | admin | Roles por usuario y permisos por rol | Rediseñado (P1-1) |
 | `/sin-acceso` | público | Acceso denegado | "Cambiar sesión" corregido |
 
-Código sin uso (ningún import en `app/`, `components/` ni `lib/`): `lib/demoData.js`, `lib/useDemoMode.js`, `components/DashboardCharts.tsx`, `components/UruguayMap.tsx`. No se eliminó nada: eliminar requiere autorización. Con ellos se irían `recharts` y `leaflet` si nada más los usa.
+Código sin uso: ver § Código sin uso (Sprint 02).
 
 ## Problemas encontrados
 
@@ -74,9 +74,9 @@ Código sin uso (ningún import en `app/`, `components/` ni `lib/`): `lib/demoDa
 | P2-7 | Clientes | Columna "Último servicio" mostraba `updated_at` del registro, no un servicio | Renombrada "Última actualización" |
 | P2-8 | Clientes (móvil) | 4 tarjetas de métricas ocupaban una pantalla completa antes del listado; estado binario Activo/Inactivo ignoraba "Suspendido" | Corregido |
 | P2-9 | QR | Componente estilado para fondo oscuro: spinner blanco y botón blanco sobre blanco | Corregido |
-| P2-10 | Nomenclatura | Menú dice "Mantenimientos", la página se titula "Trámites" | **Decisión pendiente** |
-| P2-11 | Sesión | "Validando sesión…" puede durar >10 s si Supabase no responde, sin mensaje ni salida | Para Codex (BR-04) |
-| P2-12 | Configuración | 12 de 14 tarjetas no hacen nada | Mensaje aclarado; **decisión pendiente** sobre ocultarlas |
+| P2-10 | Nomenclatura | Menú dice "Mantenimientos", la página se titula "Trámites" | Resuelto en Sprint 02: "Servicios" |
+| P2-11 | Sesión | "Validando sesión…" puede durar >10 s si Supabase no responde, sin mensaje ni salida | Con el hook de Codex los errores de `getUser` terminan en `/auth` con mensaje; un servidor que nunca responde sigue sin límite (BR-04) |
+| P2-12 | Configuración | 12 de 14 tarjetas no hacen nada | Resuelto en Sprint 02: ocultas |
 
 ### P3 (documentado, no corregido)
 
@@ -90,3 +90,27 @@ Código sin uso (ningún import en `app/`, `components/` ni `lib/`): `lib/demoDa
 ## Pendiente de verificar con datos reales
 
 Flujos de escritura (alta/edición/estado), CSV, exportación PDF, cámara QR, notificaciones del navegador, permisos por rol con usuarios reales y RLS. Requiere un entorno de staging o credenciales de prueba (ver bloqueos en `PROGRESS.md`).
+
+## Sprint 02 · hallazgos nuevos
+
+| # | Severidad | Problema | Estado |
+| --- | --- | --- | --- |
+| S2-1 | P1 | `button, input, select, textarea { font: inherit }` fuera de capa anulaba en Tailwind v4 las utilidades de tamaño en esos elementos: badges, pestañas, "Editar", "Salir" y el ítem "Más" de la barra móvil salían más grandes que el resto | Corregido (`@layer base`) |
+| S2-2 | P2 | El menú mostraba todos los módulos mientras la sesión se validaba | Corregido: cerrado hasta validar |
+| S2-3 | P2 | La matriz de permisos permitía tocar la columna Administrador, que el hook de Codex ignora | Corregido: columna fija |
+| S2-4 | P2 | Relaciones ocultas por RLS se mostraban como "sin asignar" | Corregido: "no disponible" |
+| S2-5 | P2 | Un usuario podía intentar cambiar su propio rol (ADR-001) | Corregido en UI; la regla efectiva es la RLS de Codex |
+| S2-6 | P3 | "En Proceso" con mayúscula en Servicios y Clientes | Corregido |
+
+## Código sin uso (Sprint 02)
+
+Búsqueda en todo el repositorio (excepto `node_modules`, `.next`, `.git`), en esta rama y en `origin/feature/codex-stabilization`: imports estáticos, `import()` dinámicos, `require`, `next/dynamic`, nombres exportados (`DEMO_*`, `useDemoMode`, `setDemoModePersistent`) y menciones en configuración.
+
+| Archivo | Referencias | Dependencias que arrastra | Historia | ¿Se puede eliminar? |
+| --- | --- | --- | --- | --- |
+| `lib/demoData.js` | Ninguna | Ninguna | Modo demo retirado en `e2444a8` | **Sí, seguro** |
+| `lib/useDemoMode.js` | Ninguna (devuelve `false` fijo) | Ninguna | Ídem | **Sí, seguro** |
+| `components/DashboardCharts.tsx` | Ninguna | Único consumidor de `recharts` (8,2 MB en `node_modules`; no entra al bundle porque nada lo importa) | Dashboard rediseñado en `e00c1ca` | **Sí, seguro**; habilita quitar `recharts` |
+| `components/UruguayMap.tsx` | Ninguna (su `import("leaflet")` es interno) | Único consumidor de `leaflet`/`@types/leaflet`. Además `app/globals.css` importa `leaflet/dist/leaflet.css` y reglas `.leaflet-*`: **~15 KB de CSS sin comprimir que hoy se envían en todas las páginas** | El mapa de clientes usa un iframe de Google Maps, no Leaflet | **Sí, seguro**, junto con el `@import` y las reglas `.leaflet-*` |
+
+No se eliminó nada: es una baja de código que requiere autorización, y quitar `recharts`/`leaflet` cambia `package.json`/lockfile (coordinar con Codex, que actualizó dependencias).

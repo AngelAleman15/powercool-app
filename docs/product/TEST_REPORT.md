@@ -1,4 +1,48 @@
-# Informe de pruebas — Sprint 01 (frontend)
+# Informe de pruebas — frontend
+
+## Sprint 02 · 2026-11-30
+
+**Entorno:** worktree local `integration/claude-codex` = esta rama + `origin/feature/codex-stabilization` (`4b8b795`), Node 24.14.1, Next 16.4.6, supabase-js 2.120.0. Supabase **simulado** con `page.route` (mismo modelo que `tests/browser/auth.spec.mjs` de Codex). Ninguna operación usa Supabase real; nada de lo que dependa de RLS, escrituras o datos reales se declara verificado.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `npx eslint .` (eslint-config-next 16.4.6) | 0 errores |
+| `npx tsc --noEmit` | OK |
+| `npm test` (Codex: sesión + PGlite) | 14/14 |
+| `next build` | OK (integración con env de fixture; esta rama sola, sin env) |
+| `auth.spec.mjs` (Codex) | 6/6, escritorio y móvil |
+| `ui.spec.mjs` (Claude) | 16/16 en escritorio (la variante móvil se omite: la suite fija sus resoluciones) |
+
+### `ui.spec.mjs` — cobertura
+
+**Layout:** 13 rutas (`/`, `/clientes`, `/clientes/c1`, `/equipos`, `/equipos/nuevo`, `/equipos/e1`, `/tramites`, `/tramites/t1`, `/calendario`, `/inventario`, `/escanear-qr`, `/configuracion`, `/admin`) en **360×800, 390×844, 768×1024, 1280×720, 1440×900 y 1920×1080**: la ruta carga sin redirigir, tiene `h1` visible, sin desbordamiento horizontal y sin errores JS.
+
+**Estados y permisos:**
+
+| Escenario | Qué verifica |
+| --- | --- |
+| Carga lenta | Skeletons del dashboard visibles y luego reemplazados |
+| Error de carga | Mensaje + "Reintentar" en panel, equipos, clientes, inventario, servicios y las tres fichas de detalle |
+| Vacío | Mensajes y acción siguiente en panel, equipos, clientes, inventario y servicios |
+| Rol técnico | Menú sin Clientes ni Inventario; `/inventario` → `/sin-acceso`; Configuración sin "Usuarios y permisos" |
+| Relaciones ocultas por RLS | "Equipo no disponible", "Cliente no disponible", aviso en ficha de equipo |
+| Autor de movimientos | "Tú" y "Otro usuario" |
+| ADR-001 | El selector del propio rol está deshabilitado; el de otro usuario no |
+| Modal de servicio | Desde Historial abre "Nuevo mantenimiento" con `aria-pressed`; Escape cierra y devuelve el foco |
+| `signOut()` fallido | Con almacenamiento bloqueado: alerta visible y sin redirección |
+| Sesión no validable | `getUser` 500 → alerta en `/auth` y rutas protegidas redirigen |
+
+**Hallazgo durante las pruebas:** con scope local, un 500 del servidor en `/logout` igual cierra la sesión (comportamiento de supabase-js 2.120); por eso el caso de fallo se simula en el almacenamiento.
+
+**Capturas:** `docs/product/screenshots/sprint02/` (390 px página completa y 1280 px: panel, servicios, inventario, administración, configuración, clientes), con datos de fixture.
+
+### Sigue sin verificar
+
+Escrituras reales, RLS aplicada, CSV, PDF, cámara QR, notificaciones del navegador, enlace mágico real. Requiere entorno aislado (BR-06).
+
+---
+
+## Sprint 01
 
 Fecha: 2026-11-30 · Rama: `feature/claude-ui-audit`
 
