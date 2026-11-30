@@ -60,7 +60,7 @@ Service worker solo cachea iconos y /_next/static; HTML, RSC, Auth y consultas q
 
 ## Sprint 02 — contrato vigente (sustituye los pendientes anteriores donde corresponda)
 
-Ver respuestas individuales a BR-01…BR-08 en BACKEND_RESPONSES.md. Staging Supabase real ya está disponible localmente: STAGING.md. La rama integration/sprint-02 integra f16ecca de Claude y los cambios de Codex; Codex la administra. Claude entrega nuevas correcciones en su propia rama y comunica el commit para incorporarlo. No se mergea master.
+Ver respuestas individuales a BR-01…BR-08 en BACKEND_RESPONSES.md. Staging Supabase real ya está disponible localmente: STAGING.md. La rama integration/sprint-02 integra eb403c8 de Claude (actualizado desde f16ecca) y los cambios de Codex; Codex la administra. Claude entrega nuevas correcciones en su propia rama y comunica el commit para incorporarlo. No se mergea master.
 
 - El hook agrega retrySession(): void y un timeout de validación/logout de 10 segundos. loading=false y error no nulo permiten mostrar Reintentar y Cerrar sesión. UI de error/AuthGate sigue a cargo de Claude.
 - Navbar/SwitchSessionButton del PR de Claude ya respetan signOut() === false y se probaron contra Auth real en integración. Mostrar error del hook en /auth continúa pendiente.
@@ -81,3 +81,6 @@ El propietario confirmó uso interno privado para una única empresa. Se mantien
 Supabase Auth debe rechazar signup público; shouldCreateUser: false es obligatorio en enlaces de acceso y no sustituye la configuración del servidor. Los perfiles se crean durante aprovisionamiento autorizado; su inserción directa por el propio usuario queda denegada. La migración 20261130224751 también rechaza cambios del rol propio incluso para admin/owner. Administradores autorizados siguen gestionando otras cuentas según jerarquía; postgres/service_role se reservan para mantenimiento confiable.
 
 Esta decisión no autoriza cambios en producción ni cierra las brechas pendientes de aplicar allí. La confirmación single-tenant no elimina RLS ni permisos por módulo.
+
+
+Entrega Claude eb403c8 integrada: BR-08 resuelto, lint completo sin errores en integration/sprint-02. Sus cambios de /auth y Navbar muestran errores de validación y contemplan el contrato de sesión. Ver BACKEND_RESPONSES.md para estados vigentes y BR-09…BR-12. No ampliar permisos para mostrar el nombre de otros actores.

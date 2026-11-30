@@ -22,20 +22,21 @@ before(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     grant usage on schema auth to anon,authenticated;
     grant execute on function auth.uid() to anon,authenticated;`)
-  for (let n=1;n<=4;n++) await db.query('insert into auth.users values ($1,$2,$3)',[uid(n),'test'+n+'@example.invalid',{}])
+  for (let n=1;n<=5;n++) await db.query('insert into auth.users values ($1,$2,$3)',[uid(n),'test'+n+'@example.invalid',{}])
   await db.exec(await readFile(new URL('../supabase-setup.sql',import.meta.url),'utf8'))
-  for (const [n,role] of [[1,'admin'],[2,'tecnico'],[3,'visor']]) await db.query('insert into profiles (id,role) values ($1,$2)',[uid(n),role])
+  for (const [n,role] of [[1,'admin'],[2,'tecnico'],[3,'visor'],[5,'owner']]) await db.query('insert into profiles (id,role) values ($1,$2)',[uid(n),role])
   await db.exec('grant usage on schema public to anon,authenticated; grant all on all tables in schema public to anon,authenticated;')
   const proposal = await readFile(new URL('../supabase/proposals/stabilization.sql',import.meta.url),'utf8')
   await db.exec(proposal); await db.exec(proposal)
+  await db.exec(await readFile(new URL('../supabase/migrations/20261130224751_prohibit_self_role_assignment.sql',import.meta.url),'utf8'))
 })
 after(async () => { await db?.close() })
 test('Unprofiled users cannot create their own privileged profile', async () => {
   await actor(4)
   assert.equal(await scalar("select public.can_access_module('equipos') as value"), false)
   for (const role of ['admin','owner','tecnico']) await assert.rejects(db.query('insert into profiles (id,role) values ($1,$2)',[uid(4),role]), /row-level security/)
-  await db.query('insert into profiles (id,role) values ($1,$2)',[uid(4),'visor'])
-  await assert.rejects(db.query("update profiles set role='admin' where id=$1",[uid(4)]), /permisos|admin/)
+  await assert.rejects(db.query('insert into profiles (id,role) values ($1,$2)',[uid(4),'visor']), /row-level security/)
+  // The missing profile is not recoverable through a client-selected role.
 })
 test('Anonymous and visor cannot invoke inventory mutations', async () => {
   await actor(null,'anon'); await assert.rejects(move('ingreso',1), /permission denied/)
@@ -74,4 +75,11 @@ test('Module restrictions protect reads/RPC and actor cannot be spoofed', async 
   await db.exec('reset role')
   await db.query('update repuestos set activo=false where id=$1',[part])
   await actor(1); await assert.rejects(move('ingreso',1), /no encontrado/)
+})
+
+test('ADR-001 blocks self-role changes for every role and permits authorized changes to others', async () => {
+  for (const [n,role] of [[1,'owner'],[5,'tecnico'],[2,'visor'],[3,'tecnico']]) {
+    await actor(n); await assert.rejects(db.query('update profiles set role=$1 where id=$2',[role,uid(n)]), /propio rol/)
+  }
+  await actor(1); await db.query("update profiles set role='tecnico' where id=$1",[uid(3)]); await db.query("update profiles set role='visor' where id=$1",[uid(3)])
 })

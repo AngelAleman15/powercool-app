@@ -1,6 +1,7 @@
 {
   "backupRestore": "passed",
-  "roles": 5,
-  "parts": 6,
-  "migrations": 3
+  "roles": 7,
+  "parts": 7,
+  "migrations": 4,
+  "adr001GuardRestored": true
 }
