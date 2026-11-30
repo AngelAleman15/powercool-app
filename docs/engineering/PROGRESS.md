@@ -32,3 +32,13 @@ Rama: feature/codex-stabilization. Worktree aislado administrado por Codex.
 ## Decisiones que requieren aprobación
 
 Aplicar migraciones/RLS/grants en producción; desplegar o fusionar en master; adoptar arquitectura multiempresa. No se realizaron estas acciones. Ver SQL concreto en supabase/proposals/stabilization.sql y condiciones de ensayo en TEST_REPORT.md.
+
+## Sprint 02 — avance y bloqueos actuales
+
+Supersede los pendientes del Sprint 01 en cuanto a pruebas locales: existe Supabase real en WSL, cadena reproducible de tres migraciones, cuatro usuarios ficticios y 15 pruebas de backend real, además de 16 regresiones rápidas y ocho recorridos de navegador sobre integración. Ver SPRINT_02_REPORT.md y STAGING.md.
+
+La recuperación se ensayó mediante rollback y dump/restore en una DB local separada. Las cuatro migraciones productivas se recuperaron y archivaron con hashes; la cadena local usa un baseline consolidado que no debe aplicarse a producción. MIGRATION_PLAN.md detalla requisitos, transacciones, compatibilidad y recuperación.
+
+BR-01…BR-08 tienen respuesta individual en BACKEND_RESPONSES.md. integration/sprint-02 queda a cargo de Codex. Claude debe entregar las seis correcciones lint y UI de error/reintento en su rama. El contrato de logout ya se probó con su Navbar/SwitchSessionButton.
+
+Bloqueos reales: brechas de producción sin aplicar; aprobación y ensayo del mecanismo de backup/restore productivo; seis errores frontend; requisito confirmado de avisos con app cerrada aún sin implementación; staging remoto requiere aprobación y cupo gratuito. No se implementó multiempresa ni se crearon recursos remotos.

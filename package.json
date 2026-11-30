@@ -13,7 +13,11 @@
     "test:e2e": "playwright test",
     "staging:seed": "node scripts/staging/seed.mjs",
     "test:staging": "node --test --test-concurrency=1 tests/staging/*.test.mjs",
-    "test:staging:browser": "playwright test --config playwright.staging.config.mjs"
+    "test:staging:browser": "playwright test --config playwright.staging.config.mjs",
+    "staging:start": "node scripts/staging/cli.mjs start",
+    "staging:reset": "node scripts/staging/cli.mjs reset",
+    "staging:status": "node scripts/staging/cli.mjs status",
+    "staging:stop": "node scripts/staging/cli.mjs stop"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

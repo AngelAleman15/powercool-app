@@ -1,0 +1,39 @@
+{
+  "target": "local",
+  "total": 5,
+  "groups": {
+    "multiple_permissive_policies": 5
+  },
+  "issues": [
+    {
+      "name": "multiple_permissive_policies",
+      "level": "WARN",
+      "detail": "Table `public.clientes` has multiple permissive policies for role `authenticated` for action `SELECT`. Policies include `{clientes_select_authenticated,clientes_write_staff}`",
+      "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0006_multiple_permissive_policies"
+    },
+    {
+      "name": "multiple_permissive_policies",
+      "level": "WARN",
+      "detail": "Table `public.equipos` has multiple permissive policies for role `authenticated` for action `SELECT`. Policies include `{equipos_select_authenticated,equipos_write_staff}`",
+      "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0006_multiple_permissive_policies"
+    },
+    {
+      "name": "multiple_permissive_policies",
+      "level": "WARN",
+      "detail": "Table `public.repuestos` has multiple permissive policies for role `authenticated` for action `SELECT`. Policies include `{repuestos_select_authenticated,repuestos_write_staff}`",
+      "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0006_multiple_permissive_policies"
+    },
+    {
+      "name": "multiple_permissive_policies",
+      "level": "WARN",
+      "detail": "Table `public.role_permissions` has multiple permissive policies for role `authenticated` for action `SELECT`. Policies include `{role_permissions_select_authenticated,role_permissions_write_privileged}`",
+      "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0006_multiple_permissive_policies"
+    },
+    {
+      "name": "multiple_permissive_policies",
+      "level": "WARN",
+      "detail": "Table `public.tramites` has multiple permissive policies for role `authenticated` for action `SELECT`. Policies include `{tramites_select_authenticated,tramites_write_staff}`",
+      "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0006_multiple_permissive_policies"
+    }
+  ]
+}

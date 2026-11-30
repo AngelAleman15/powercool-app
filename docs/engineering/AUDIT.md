@@ -65,3 +65,15 @@ Cobertura security/performance/health completa durante revisión. Reportaron pro
 Referencias: [RLS Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security), [callbacks Auth](https://supabase.com/docs/reference/javascript/auth-onauthstatechange), [advisor definer](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable), [advisor search_path](https://supabase.com/docs/guides/database/database-linter?lint=0011_function_search_path_mutable), [aviso Next.js](https://github.com/vercel/next.js/security/advisories/GHSA-2464-fhr4-w9xw), [aviso jsPDF](https://github.com/parallax/jsPDF/security/advisories/GHSA-wfv2-pwc8-crg5). Se consultó también el changelog actual de Supabase antes de implementar; no se actualizaron CLI ni motor remoto.
 
 El escaneo de secretos es una búsqueda de patrones sobre historial obtenido, no garantía absoluta ni revisión de artifacts, logs externos o refs remotas eliminadas. No imprimió valores de claves. Ver evidence/secret-scan.json.
+
+## Sprint 02 — actualización de hallazgos
+
+En Supabase local se corrigieron y verificaron SEC-01/02/03, AUTH-01/02/03, INV-01 y DB-02 con el esquema reconciliado. La operación de stock está en private y su wrapper público valida rol/módulo; la idempotencia evita duplicaciones concurrentes por intención; profiles impide escalamiento; RLS aplica permisos a SELECT; actor viene de auth.uid(). Trámites endurecidos y probados, incluidas carreras reales. BR-04 agrega timeout/reintento.
+
+No están corregidos en producción: no se ejecutó DDL/DML remoto. El historial se preserva en supabase/history y la cadena nueva se aplicó únicamente en local. Ver MIGRATION_PLAN.md antes de proponer aplicación.
+
+PowerCool 1.0 se trata como una organización. No existe identificación de tenant ni selector de organizaciones; no hay evidencia de requerimiento multiempresa. Alternativas: mantener instancia única interna; desplegar proyectos separados por cliente con aislamiento operativo; o implementar tenant_id, membresías y RLS transversal en un proyecto compartido mediante un cambio arquitectónico autorizado. No se eligió ni implementó esta última opción. El propietario debe confirmar el alcance interno.
+
+Nuevo P1 NOTIF-01: propietario requiere avisos con app cerrada. Inspección confirma que el sistema actual depende de componentes montados/localStorage y no dispone de suscripciones ni emisor Web Push. El handler push aislado no satisface el circuito. Ver NOTIFICATIONS_REQUIREMENTS.md.
+
+DB-01 se reconcilió documentalmente con las cuatro sentencias remotas originales y un baseline local basado en catálogo. La reconciliación del historial productivo y cualquier upgrade requieren revisión y autorización; no se alteraron versiones remotas. Advisors locales solo reportaron cinco advertencias de políticas redundantes (performance). Evidencia de pruebas y límites en SPRINT_02_REPORT.md.
