@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { getDefaultPermissions } from "@/lib/roleAccess"
 import { useAuthSession } from "@/lib/useAuthSession"
+import Notice from "@/components/Notice"
+import SwitchSessionButton from "@/components/SwitchSessionButton"
 
 type RoleKey = "admin" | "owner" | "tecnico" | "visor"
 type ModuleKey = "dashboard" | "clientes" | "equipos" | "tramites" | "repuestos" | "admin"
@@ -23,19 +25,19 @@ type PermissionRow = {
 }
 
 const ROLE_OPTIONS: Array<{ value: RoleKey; label: string }> = [
-  { value: "admin", label: "Admin" },
-  { value: "owner", label: "Owner" },
+  { value: "admin", label: "Administrador" },
+  { value: "owner", label: "Propietario" },
   { value: "tecnico", label: "Técnico" },
-  { value: "visor", label: "Visor" },
+  { value: "visor", label: "Solo lectura" },
 ]
 
 const MODULES: Array<{ key: ModuleKey; label: string; description: string }> = [
-  { key: "dashboard", label: "Dashboard", description: "Inicio y resumen" },
+  { key: "dashboard", label: "Panel", description: "Inicio y resumen" },
   { key: "clientes", label: "Clientes", description: "Listado y detalle" },
   { key: "equipos", label: "Equipos", description: "Inventario y detalle" },
   { key: "tramites", label: "Trámites", description: "Mantenimientos y abonos" },
   { key: "repuestos", label: "Repuestos", description: "Stock y movimientos" },
-  { key: "admin", label: "Admin", description: "Panel de roles" },
+  { key: "admin", label: "Administración", description: "Usuarios y permisos" },
 ]
 
 function buildPermissionMap(rows: PermissionRow[], role: RoleKey) {
@@ -131,7 +133,7 @@ export default function AdminPage() {
           throw updateError
         }
 
-        setMessage(`Rol actualizado a ${nextRole}.`)
+        setMessage(`Rol actualizado a «${ROLE_OPTIONS.find((option) => option.value === nextRole)?.label || nextRole}».`)
         await loadAdminData()
       } catch (updateError) {
         console.error("No se pudo actualizar el rol", updateError)
@@ -169,7 +171,7 @@ export default function AdminPage() {
           throw updateError
         }
 
-        setMessage(`Permiso actualizado: ${role} / ${module}.`)
+        setMessage(`${MODULES.find((item) => item.key === module)?.label || module}: ${canAccess ? "habilitado" : "deshabilitado"} para ${ROLE_OPTIONS.find((option) => option.value === role)?.label || role}.`)
         await loadAdminData()
       } catch (updateError) {
         console.error("No se pudo actualizar el permiso", updateError)
@@ -181,118 +183,127 @@ export default function AdminPage() {
     [canEditAdminRole, canManageRoles, loadAdminData]
   )
 
+  const busy = savingId !== null
+  const roleLocked = (role: RoleKey) => !canManageRoles || (role === "admin" && !canEditAdminRole)
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 text-slate-900 sm:px-6 sm:py-8 lg:px-8">
-      <div className="space-y-5">
-        <section className="border-b border-slate-200 pb-6 sm:pb-7">
+      <div className="space-y-6">
+        <section className="border-b border-slate-200 pb-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700">Administración</p>
-              <h1 className="mt-2 text-2xl font-semibold tracking-[-.04em] text-slate-950 sm:text-3xl">Roles y permisos por módulo</h1>
+              <Link href="/configuracion" className="text-sm font-medium text-slate-500 hover:text-blue-700">← Configuración</Link>
+              <h1 className="mt-2 text-2xl font-semibold tracking-[-.04em] text-slate-950 sm:text-3xl">Usuarios y permisos</h1>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-                Admin y owner pueden cambiar roles y activar o desactivar módulos por usuario. El rol visor queda con acceso base al dashboard y equipos.
+                Cada usuario tiene un rol. Los permisos se definen por rol: un cambio en la matriz afecta a todos los usuarios con ese rol.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2 text-sm">
-              <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-600">Admin: {roleSummary.admin}</span>
-              <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-600">Owner: {roleSummary.owner}</span>
-              <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-600">Técnico: {roleSummary.tecnico}</span>
-              <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-600">Visor: {roleSummary.visor}</span>
-            </div>
-          </div>
-
-          <div className="mt-6 flex flex-wrap gap-2.5">
-            <Link href="/" className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
-              Volver al inicio
-            </Link>
-            <Link href="/auth" className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-100">
-              Cambiar sesión
-            </Link>
+            <SwitchSessionButton className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60" />
           </div>
         </section>
 
-        {(message || error) && (
-          <section className={`rounded-xl border px-4 py-3 text-sm ${error ? "border-[#f0c9c9] bg-[#fff4f4] text-[#8c3f3f]" : "border-[#cfe8d6] bg-[#f2fbf5] text-[#2f7d4a]"}`}>
-            {error || message}
-          </section>
-        )}
+        {error && <Notice tone="error" action={<button type="button" onClick={() => void loadAdminData()} className="font-semibold underline-offset-4 hover:underline">Reintentar</button>}>{error}</Notice>}
+        {message && !error && <Notice tone="success">{message}</Notice>}
 
         {authLoading || loading ? (
-          <section className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500">
-            Cargando panel de administración...
-          </section>
-        ) : profiles.length === 0 ? (
-          <section className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500">
-            No hay usuarios para mostrar.
-          </section>
-        ) : (
-          <section className="space-y-4">
-            {profiles.map((profile) => {
-              const permissionMap = buildPermissionMap(permissionsRows, profile.role)
-              const canEditAdminRow = canEditAdminRole || profile.role !== "admin"
-              const isLockedForOwner = currentRole === "owner" && profile.role === "admin"
+          <div className="space-y-3" aria-label="Cargando panel de administración">
+            <div className="pc-skeleton h-56 rounded-xl" />
+            <div className="pc-skeleton h-40 rounded-xl" />
+          </div>
+        ) : error && profiles.length === 0 && permissionsRows.length === 0 ? null : (
+          <>
+            <section aria-labelledby="matrix-title" className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="border-b border-slate-200 px-5 py-4">
+                <h2 id="matrix-title" className="text-base font-semibold text-slate-950">Permisos por rol</h2>
+                <p className="mt-1 text-sm text-slate-500">Activa o desactiva el acceso de cada rol a los módulos.</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-500">
+                      <th scope="col" className="px-5 py-3">Módulo</th>
+                      {ROLE_OPTIONS.map((option) => (
+                        <th key={option.value} scope="col" className="px-4 py-3 text-center">
+                          {option.label}
+                          <span className="ml-1 font-normal text-slate-400">({roleSummary[option.value]})</span>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {MODULES.map((module) => (
+                      <tr key={module.key} className="border-b border-slate-100 last:border-0">
+                        <th scope="row" className="px-5 py-3 text-left font-normal">
+                          <span className="block font-semibold text-slate-800">{module.label}</span>
+                          <span className="text-xs text-slate-500">{module.description}</span>
+                        </th>
+                        {ROLE_OPTIONS.map((option) => {
+                          const enabled = !!buildPermissionMap(permissionsRows, option.value)[module.key]
+                          const locked = roleLocked(option.value)
+                          const roleLabel = option.label
+                          return (
+                            <td key={option.value} className="px-4 py-3 text-center">
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={enabled}
+                                aria-label={`${module.label} para ${roleLabel}`}
+                                title={locked ? "No tienes permiso para cambiar este rol" : undefined}
+                                onClick={() => updatePermission(option.value, module.key, !enabled)}
+                                disabled={locked || busy}
+                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${enabled ? "bg-blue-600" : "bg-slate-300"}`}
+                              >
+                                <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${enabled ? "translate-x-5" : "translate-x-0.5"}`} />
+                              </button>
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
 
-              return (
-                <article key={profile.id} className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="truncate text-lg font-semibold text-slate-950">{profile.full_name || "Sin nombre"}</h2>
-                        <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{profile.role}</span>
-                      </div>
-                      <p className="mt-1 break-all text-sm text-slate-500">{profile.email || "Sin email"}</p>
-                    </div>
-
-                    <div className="w-full max-w-xs">
-                      <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Rol</label>
-                      <select
-                        value={profile.role}
-                        onChange={(event) => updateRole(profile.id, event.target.value as RoleKey)}
-                        disabled={!canManageRoles || (currentRole === "owner" && profile.role === "admin")}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 disabled:opacity-60"
-                      >
-                        {ROLE_OPTIONS.filter((option) => canEditAdminRole || option.value !== "admin").map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {MODULES.map((module) => {
-                      const enabled = !!permissionMap[module.key]
-                      const disabled = !canManageRoles || isLockedForOwner || (module.key === "admin" && !canEditAdminRow)
-
-                      return (
-                        <button
-                          key={module.key}
-                          type="button"
-                          onClick={() => updatePermission(profile.role, module.key, !enabled)}
-                          disabled={disabled || savingId === profile.role}
-                          className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-colors ${enabled ? "border-blue-200 bg-blue-50/50" : "border-slate-200 bg-white"} ${disabled ? "cursor-not-allowed opacity-60" : "hover:border-slate-300 hover:bg-slate-50"}`}
-                        >
-                          <div>
-                            <p className="text-sm font-semibold text-slate-800">{module.label}</p>
-                            <p className="text-xs text-slate-500">{module.description}</p>
-                          </div>
-                          <span
-                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${enabled ? "bg-blue-600" : "bg-slate-300"}`}
-                            aria-hidden="true"
+            <section aria-labelledby="users-title" className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="border-b border-slate-200 px-5 py-4">
+                <h2 id="users-title" className="text-base font-semibold text-slate-950">Usuarios</h2>
+                <p className="mt-1 text-sm text-slate-500">{profiles.length === 1 ? "1 usuario registrado." : `${profiles.length} usuarios registrados.`} Las cuentas nuevas las crea un administrador en Supabase.</p>
+              </div>
+              {profiles.length === 0 ? (
+                <p className="px-5 py-12 text-center text-sm text-slate-500">No hay usuarios para mostrar.</p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {profiles.map((profile) => {
+                    const selectId = `role-${profile.id}`
+                    const locked = !canManageRoles || (currentRole === "owner" && profile.role === "admin")
+                    return (
+                      <li key={profile.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-900">{profile.full_name || "Sin nombre"}</p>
+                          <p className="mt-0.5 break-all text-sm text-slate-500">{profile.email || "Sin email"}</p>
+                        </div>
+                        <div className="flex items-center gap-3 sm:w-56">
+                          <label htmlFor={selectId} className="text-xs font-semibold text-slate-500">Rol</label>
+                          <select
+                            id={selectId}
+                            value={profile.role}
+                            onChange={(event) => updateRole(profile.id, event.target.value as RoleKey)}
+                            disabled={locked || savingId === profile.id}
+                            className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 disabled:opacity-60"
                           >
-                            <span
-                              className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${enabled ? "translate-x-5" : "translate-x-1"}`}
-                            />
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </article>
-              )
-            })}
-          </section>
+                            {ROLE_OPTIONS.filter((option) => canEditAdminRole || option.value !== "admin" || profile.role === "admin").map((option) => (
+                              <option key={option.value} value={option.value}>{option.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </section>
+          </>
         )}
       </div>
     </div>
