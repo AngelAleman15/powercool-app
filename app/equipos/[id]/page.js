@@ -1,9 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useState, useRef } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase"
-import jsPDF from "jspdf"
-import html2canvas from "html2canvas"
 import QRCodeComponent from "@/components/QRCodeComponent"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -11,6 +9,8 @@ import { useModalBehavior } from "@/lib/useModalBehavior"
 import LoadErrorState from "@/components/LoadErrorState"
 import { useAuthSession } from "@/lib/useAuthSession"
 import { canWriteModule } from "@/lib/writeAccess"
+
+const ESTADO_OPERATIVO_LABEL = { operativo: "Operativo", atencion: "Requiere atención", mantenimiento: "En mantenimiento", critico: "Fuera de servicio" }
 
 export default function EquipoPage({ params }) {
   const { role: accessRole, permissions: accessPermissions } = useAuthSession()
@@ -27,8 +27,6 @@ export default function EquipoPage({ params }) {
   useModalBehavior(showExportModal, () => setShowExportModal(false))
   const searchParams = useSearchParams()
 
-  const fichaRef = useRef()
-  const historialRef = useRef()
 
   const clienteIdFromQuery = searchParams.get("clienteId")
   const fromCliente = searchParams.get("from") === "cliente"
@@ -76,37 +74,9 @@ export default function EquipoPage({ params }) {
     setExportError("")
     setExporting(true)
     try {
-    const elementosACapturar = [fichaRef.current]
-    
-    if (conHistorial && historialRef.current) {
-      elementosACapturar.push(historialRef.current)
-    }
-
-    const pdf = new jsPDF()
-    let yOffset = 10
-
-    for (let i = 0; i < elementosACapturar.length; i++) {
-      const elemento = elementosACapturar[i]
-      
-      const canvas = await html2canvas(elemento, {
-        backgroundColor: '#f8fbff',
-        scale: 2
-      })
-
-      const imgData = canvas.toDataURL("image/png")
-      const imgWidth = 190
-      const imgHeight = (canvas.height * imgWidth) / canvas.width
-
-      if (i > 0 && yOffset + imgHeight > 280) {
-        pdf.addPage()
-        yOffset = 10
-      }
-
-      pdf.addImage(imgData, "PNG", 10, yOffset, imgWidth, imgHeight)
-      yOffset += imgHeight + 10
-    }
-
-    const nombreArchivo = `equipo-${equipo.marca}-${equipo.modelo}${conHistorial ? '-completo' : ''}.pdf`
+    const { buildEquipmentPdf } = await import("@/lib/equipmentPdf")
+    const pdf = await buildEquipmentPdf({ equipo, historial, includeHistory: conHistorial, origin: window.location.origin, estadoOperativo: ESTADO_OPERATIVO_LABEL[equipo.estado_operativo || "operativo"] || "Sin estado" })
+    const nombreArchivo = `equipo-${equipo.marca || "equipo"}-${equipo.modelo || ""}${conHistorial ? "-completo" : ""}.pdf`.replace(/[^\w.-]+/g, "-")
     pdf.save(nombreArchivo)
     setShowExportModal(false)
     } catch (error) {
@@ -200,7 +170,6 @@ export default function EquipoPage({ params }) {
         {/* Main Info Card */}
         <div className="lg:col-span-2">
           <div
-            ref={fichaRef}
             className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_12px_32px_rgba(15,23,42,.05)] sm:p-6"
           >
 
@@ -328,7 +297,6 @@ export default function EquipoPage({ params }) {
 
             {/* Maintenance History */}
             <div 
-              ref={historialRef}
               className="bg-white rounded-xl p-4 border border-[#dbe6f4]"
             >
               <div className="flex items-center gap-2 mb-2">
