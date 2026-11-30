@@ -3,6 +3,9 @@
 import { useCallback, useRef, useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
+import Notice from "@/components/Notice"
+import { formatLocalDate } from "@/lib/dates"
+import { useModalBehavior } from "@/lib/useModalBehavior"
 import Link from "next/link"
 import QRCodeComponent from "@/components/QRCodeComponent"
 import { CIUDADES_URUGUAY } from "@/lib/uruguayCities"
@@ -96,6 +99,8 @@ export default function Clientes() {
     longitud: "",
   })
   const [saving, setSaving] = useState(false)
+  const [loadError, setLoadError] = useState("")
+  const [formError, setFormError] = useState("")
   const [importing, setImporting] = useState(false)
   const [bulkMessage, setBulkMessage] = useState("")
   const [editingId, setEditingId] = useState(null)
@@ -131,12 +136,14 @@ export default function Clientes() {
   const cargarClientes = useCallback(async () => {
     try {
       setLoading(true)
+      setLoadError("")
       const [clientesRes, equiposRes] = await Promise.all([
         supabase.from("clientes").select("*").order("created_at", { ascending: false }),
         supabase.from("equipos").select("id, cliente_id"),
       ])
 
       if (clientesRes.error || equiposRes.error) {
+        setLoadError("No se pudieron cargar los clientes. Revisa la conexión e inténtalo nuevamente.")
         setEquiposByCliente({})
         setClientes([])
         return
@@ -291,6 +298,7 @@ export default function Clientes() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    setFormError("")
     setSaving(true)
 
     let error
@@ -319,7 +327,10 @@ export default function Clientes() {
       setShowModal(false)
       setEditingId(null)
       setFormData({ nombre: "", email: "", telefono: "", direccion: "", ciudad: "", latitud: "", longitud: "" })
+      setBulkMessage(editingId ? "Cliente actualizado." : "Cliente creado.")
       cargarClientes()
+    } else {
+      setFormError("No se pudo guardar el cliente. Revisa los datos o tus permisos e inténtalo nuevamente.")
     }
     setSaving(false)
   }
@@ -416,6 +427,10 @@ export default function Clientes() {
     setShowMantenimientosModal(true)
   }
 
+  useModalBehavior(showModal, handleCloseModal)
+  useModalBehavior(showEquiposModal, () => setShowEquiposModal(false))
+  useModalBehavior(showMantenimientosModal, () => setShowMantenimientosModal(false))
+
   return (
     <div className="client-directory mx-auto max-w-[1260px] px-4 py-7 text-slate-900 sm:px-6 lg:px-8">
       <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
@@ -426,23 +441,22 @@ export default function Clientes() {
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={handleExport} className="inline-flex h-11 items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 text-sm font-semibold text-blue-700 transition hover:bg-blue-50" title="Exportar clientes filtrados a CSV">
             <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            Exportar
-            <svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Exportar CSV
           </button>
-          <button onClick={() => setShowModal(true)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
+          <button type="button" onClick={() => { setFormError(""); setShowModal(true) }} className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
             <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>
             Nuevo cliente
           </button>
         </div>
       </div>
 
-      <div className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-7 xl:grid-cols-4">
         {[
           { label: "Total clientes", value: clientMetrics.total, detail: `Mostrando ${filtrados.length}`, tone: "text-blue-600 bg-blue-50", icon: "users" },
           { label: "Activos", value: clientMetrics.active, detail: clientMetrics.total ? `${Math.round((clientMetrics.active / clientMetrics.total) * 100)}% del total` : "Sin registros", tone: "text-emerald-600 bg-emerald-50", icon: "check" },
           { label: "Inactivos", value: clientMetrics.inactive, detail: clientMetrics.total ? `${Math.round((clientMetrics.inactive / clientMetrics.total) * 100)}% del total` : "Sin registros", tone: "text-amber-600 bg-amber-50", icon: "clock" },
           { label: "Suspendidos", value: clientMetrics.suspended, detail: clientMetrics.total ? `${Math.round((clientMetrics.suspended / clientMetrics.total) * 100)}% del total` : "Sin registros", tone: "text-rose-600 bg-rose-50", icon: "close" },
-        ].map((metric) => <div key={metric.label} className="flex min-h-32 items-center gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4"><span className={`grid h-14 w-14 place-items-center rounded-full ${metric.tone}`}><svg aria-hidden="true" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">{metric.icon === "users" && <path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m15-9a4 4 0 1 0-3-6.65M21 21v-2a4 4 0 0 0-3-3.87" strokeLinecap="round" strokeLinejoin="round" />}{metric.icon === "check" && <path d="m8 12 2.5 2.5L16 9m5 3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" strokeLinecap="round" strokeLinejoin="round" />}{metric.icon === "clock" && <path d="M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" strokeLinecap="round" strokeLinejoin="round" />}{metric.icon === "close" && <path d="m9 9 6 6m0-6-6 6m12-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" strokeLinecap="round" strokeLinejoin="round" />}</svg></span><div><p className="text-3xl font-bold tracking-[-.04em] text-slate-950">{metric.value}</p><p className="mt-1 text-sm font-semibold text-slate-700">{metric.label}</p><p className="mt-2 text-xs text-slate-500">{metric.detail}</p></div></div>)}
+        ].map((metric) => <div key={metric.label} className="flex min-h-20 items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 sm:min-h-32 sm:px-5 sm:py-4"><span className={`hidden h-14 w-14 shrink-0 place-items-center rounded-full sm:grid ${metric.tone}`}><svg aria-hidden="true" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">{metric.icon === "users" && <path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m15-9a4 4 0 1 0-3-6.65M21 21v-2a4 4 0 0 0-3-3.87" strokeLinecap="round" strokeLinejoin="round" />}{metric.icon === "check" && <path d="m8 12 2.5 2.5L16 9m5 3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" strokeLinecap="round" strokeLinejoin="round" />}{metric.icon === "clock" && <path d="M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" strokeLinecap="round" strokeLinejoin="round" />}{metric.icon === "close" && <path d="m9 9 6 6m0-6-6 6m12-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" strokeLinecap="round" strokeLinejoin="round" />}</svg></span><div><p className="text-2xl font-bold tracking-[-.04em] text-slate-950 sm:text-3xl">{loadError ? <span className="text-slate-300" title="Sin datos">—</span> : metric.value}</p><p className="mt-1 text-sm font-semibold text-slate-700">{metric.label}</p><p className="mt-1 text-xs text-slate-500 sm:mt-2">{loadError ? "Sin datos" : metric.detail}</p></div></div>)}
       </div>
 
       <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -462,18 +476,20 @@ export default function Clientes() {
           </div>
           <input
             type="text"
+            aria-label="Buscar clientes"
             placeholder="Buscar cliente, contacto o empresa..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="block h-11 w-full rounded-lg border border-slate-200 bg-white py-2 pl-10 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
         </div>
-          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-blue-500"><option value="todo">Estado: Todos</option><option value="activos">Estado: Activos</option><option value="inactivos">Estado: Inactivos</option><option value="suspendidos">Estado: Suspendidos</option></select>
-          <select value={cityFilter} onChange={(event) => setCityFilter(event.target.value)} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-blue-500"><option value="todas">Ciudad: Todas</option>{cityOptions.map((city) => <option key={city} value={city.toLowerCase()}>{city}</option>)}</select>
+          <select aria-label="Filtrar por estado" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-blue-500"><option value="todo">Estado: Todos</option><option value="activos">Estado: Activos</option><option value="inactivos">Estado: Inactivos</option><option value="suspendidos">Estado: Suspendidos</option></select>
+          <select aria-label="Filtrar por ciudad" value={cityFilter} onChange={(event) => setCityFilter(event.target.value)} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-blue-500"><option value="todas">Ciudad: Todas</option>{cityOptions.map((city) => <option key={city} value={city.toLowerCase()}>{city}</option>)}</select>
           <button type="button" onClick={handleImportClick} disabled={importing} className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60">{importing ? "Importando..." : "Importar CSV"}</button>
         </div>
 
-        {bulkMessage && <div className="mx-5 mt-4 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-800">{bulkMessage}</div>}
+        {loadError && <Notice tone="error" className="mx-5 mt-4" action={<button type="button" onClick={() => void cargarClientes()} className="font-semibold underline-offset-4 hover:underline">Reintentar</button>}>{loadError}</Notice>}
+        {bulkMessage && !loadError && <Notice tone="info" className="mx-5 mt-4" action={<button type="button" onClick={() => setBulkMessage("")} className="font-semibold underline-offset-4 hover:underline">Cerrar</button>}>{bulkMessage}</Notice>}
 
       {loading ? (
         <div className="flex items-center justify-center py-10">
@@ -497,8 +513,8 @@ export default function Clientes() {
                         <p className="text-sm font-semibold text-[#2462ad] truncate">{cliente.nombre}</p>
                         <p className="text-xs text-[#425f86] mt-0.5">{cliente.ciudad || "Sin ciudad"}</p>
                       </div>
-                      <span className={`text-[11px] px-2 py-1 rounded font-semibold ${cliente.status === "activo" ? "bg-[#2fa04a] text-white" : "bg-[#d94a4a] text-white"}`}>
-                        {cliente.status === "activo" ? "Activo" : "Inactivo"}
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${cliente.status === "activo" ? "bg-emerald-100 text-emerald-700" : cliente.status === "suspendido" ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-700"}`}>
+                        {cliente.status === "activo" ? "Activo" : cliente.status === "suspendido" ? "Suspendido" : "Inactivo"}
                       </span>
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
@@ -541,7 +557,7 @@ export default function Clientes() {
                   <th className="px-4 py-3 text-left">Contacto</th>
                   <th className="px-4 py-3 text-left">Teléfono</th>
                   <th className="px-4 py-3 text-left">Estado</th>
-                  <th className="px-4 py-3 text-left">Último servicio</th>
+                  <th className="px-4 py-3 text-left">Última actualización</th>
                   <th className="px-4 py-3 text-center">Equipos</th>
                   <th className="px-5 py-3 text-right">Acciones</th>
                 </tr>
@@ -573,7 +589,7 @@ export default function Clientes() {
                           {cliente.status === "activo" ? "Activo" : cliente.status === "suspendido" ? "Suspendido" : "Inactivo"}
                         </span>
                       </td>
-                      <td className="px-4 py-4"><p className="font-medium text-slate-700">{cliente.updated_at ? new Date(cliente.updated_at).toLocaleDateString("es-UY", { day: "2-digit", month: "short", year: "numeric" }) : "Sin servicios"}</p><p className="mt-1 text-xs text-slate-500">{cliente.updated_at ? "Servicio registrado" : "—"}</p></td>
+                      <td className="px-4 py-4"><p className="font-medium text-slate-700">{cliente.updated_at ? new Date(cliente.updated_at).toLocaleDateString("es-UY", { day: "2-digit", month: "short", year: "numeric" }) : "Sin cambios"}</p></td>
                       <td className="px-4 py-4 text-center font-semibold text-slate-700">{equiposCount}</td>
                       <td className="relative px-5 py-4 text-right">
                         <button onClick={(event) => { event.stopPropagation(); setActionMenuId(actionMenuId === cliente.id ? null : cliente.id) }} className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800" aria-label={`Acciones para ${cliente.nombre}`}>•••</button>
@@ -587,7 +603,7 @@ export default function Clientes() {
             </div>
 
             {pageRows.length === 0 && (
-              <p className="text-center py-10 text-[#b9c7d9]">no se encuentra el cliente</p>
+              <div className="px-6 py-12 text-center"><p className="font-semibold text-slate-800">{clientes.length ? "Ningún cliente coincide con la búsqueda." : loadError ? "No hay datos para mostrar." : "Todavía no hay clientes registrados."}</p><p className="mt-1 text-sm text-slate-500">{clientes.length ? "Prueba con otro término o cambia los filtros." : loadError ? "Reintenta la carga cuando se restablezca la conexión." : "Crea el primero o importa un CSV con la columna «nombre»."}</p></div>
             )}
 
             <div className="flex flex-col sm:flex-row gap-3 items-center justify-between px-3 py-3 text-[#5d7799] text-sm border-t border-[#dbe6f4] bg-[#f8fbff]">
@@ -679,15 +695,17 @@ export default function Clientes() {
 
       {/* Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-[#142947]/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white border border-[#cfdced] rounded-md p-6 max-w-md w-full shadow-[0_14px_24px_rgba(29,66,116,.25)]">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-0 sm:items-center sm:p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="client-form-title" className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-[var(--pc-shadow-float)] sm:rounded-xl sm:p-6">
             <div className="flex justify-between items-center mb-4">
-              <h2 className="text-2xl font-bold text-[#224a78]">
-                {editingId ? "Editar Cliente" : "Nuevo Cliente"}
+              <h2 id="client-form-title" className="text-xl font-bold text-slate-950">
+                {editingId ? "Editar cliente" : "Nuevo cliente"}
               </h2>
               <button
+                type="button"
+                aria-label="Cerrar"
                 onClick={handleCloseModal}
-                className="text-[#6f87a8] hover:text-[#224a78] transition-colors"
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -697,7 +715,7 @@ export default function Clientes() {
 
             <form onSubmit={handleSubmit} className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-[#5e7da3] mb-1">
+                <label className="mb-1 block text-xs font-medium text-slate-600">
                   Nombre *
                 </label>
                 <input
@@ -706,12 +724,12 @@ export default function Clientes() {
                   value={formData.nombre}
                   onChange={handleChange}
                   required
-                  className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#5e7da3] mb-1">
+                <label className="mb-1 block text-xs font-medium text-slate-600">
                   Email
                 </label>
                 <input
@@ -719,12 +737,12 @@ export default function Clientes() {
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
-                  className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#5e7da3] mb-1">
+                <label className="mb-1 block text-xs font-medium text-slate-600">
                   Teléfono
                 </label>
                 <input
@@ -732,12 +750,12 @@ export default function Clientes() {
                   name="telefono"
                   value={formData.telefono}
                   onChange={handleChange}
-                  className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#5e7da3] mb-1">
+                <label className="mb-1 block text-xs font-medium text-slate-600">
                   Dirección
                 </label>
                 <input
@@ -745,12 +763,12 @@ export default function Clientes() {
                   name="direccion"
                   value={formData.direccion}
                   onChange={handleChange}
-                  className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#5e7da3] mb-1">
+                <label className="mb-1 block text-xs font-medium text-slate-600">
                   Ciudad
                 </label>
                 <div className="relative">
@@ -765,7 +783,7 @@ export default function Clientes() {
                       setShowCitySuggestions(true)
                     }}
                     placeholder="Escribe una ciudad de Uruguay..."
-                    className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                     autoComplete="off"
                   />
 
@@ -788,7 +806,7 @@ export default function Clientes() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#5e7da3] mb-1">
+                  <label className="mb-1 block text-xs font-medium text-slate-600">
                     Latitud
                   </label>
                   <input
@@ -797,12 +815,12 @@ export default function Clientes() {
                     value={formData.latitud}
                     onChange={handleChange}
                     placeholder="-34.9011"
-                    className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#5e7da3] mb-1">
+                  <label className="mb-1 block text-xs font-medium text-slate-600">
                     Longitud
                   </label>
                   <input
@@ -811,25 +829,26 @@ export default function Clientes() {
                     value={formData.longitud}
                     onChange={handleChange}
                     placeholder="-56.1645"
-                    className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   />
                 </div>
               </div>
 
+              {formError && <Notice tone="error">{formError}</Notice>}
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
                   onClick={handleCloseModal}
-                  className="flex-1 px-4 py-2 bg-white border border-[#cad8ea] text-[#48688f] rounded-md text-sm font-semibold hover:bg-[#f2f7ff] transition-all"
+                  className="min-h-11 flex-1 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 px-4 py-2 bg-[#1f6bc1] text-white rounded-md text-sm font-semibold hover:bg-[#19599f] transition-all disabled:opacity-50"
+                  className="min-h-11 flex-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {saving ? 'Guardando...' : (editingId ? 'Actualizar' : 'Guardar')}
+                  {saving ? "Guardando…" : (editingId ? "Guardar cambios" : "Crear cliente")}
                 </button>
               </div>
             </form>
@@ -963,7 +982,7 @@ export default function Clientes() {
                             )}
                             <div className="flex gap-4 mt-2 text-xs text-[#6f87a8]">
                               {tramite.fecha_programada && (
-                                <span>📅 {new Date(tramite.fecha_programada).toLocaleDateString("es-UY")}</span>
+                                <span>Programado: {formatLocalDate(tramite.fecha_programada)}</span>
                               )}
                               {tramite.monto && (
                                 <span>💵 {tramite.moneda || "USD"} {tramite.monto}</span>
