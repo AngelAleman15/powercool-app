@@ -59,3 +59,7 @@ Con Node 24, ejecutar npm ci, npm test y npm run typecheck. Para build/E2E local
 4. Revisar advisors de seguridad, performance y salud. Confirmar backups y revisión del SQL concreto.
 5. Obtener autorización humana para aplicar cambios de producción. No ejecutar el setup histórico sobre producción.
 6. Repetir pruebas reales después de aplicar y antes de autorizar despliegue o merge.
+
+## Sprint 02
+
+El informe vigente de pruebas Supabase real, integración, concurrencia y recuperación está en [SPRINT_02_REPORT.md](SPRINT_02_REPORT.md). Los resultados anteriores se conservan como historial y no sustituyen esa actualización. Staging local y ejecución: [STAGING.md](STAGING.md); aplicación futura y rollback: [MIGRATION_PLAN.md](MIGRATION_PLAN.md).

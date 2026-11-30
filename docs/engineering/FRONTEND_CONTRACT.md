@@ -12,7 +12,7 @@ Codex modifica lib, SQL, configuración, dependencias, pruebas y documentación.
 - Los permisos se publican después de validar getUser(), perfil y role_permissions.
 - Un error de red, perfil ausente o permisos no disponibles cierra el acceso visual; no crea perfiles desde el cliente ni infiere roles de user_metadata.
 - Los datos personales de user_metadata sirven solo como nombre de presentación.
-- `signOut(): Promise<boolean>` devuelve true al cerrar la sesión local. Si devuelve false, mostrar error y permitir reintentar; conservar la sesión y no anunciar éxito ni redirigir manualmente. El Navbar existente todavía redirige incondicionalmente: adaptar en la integración de Claude.
+- `signOut(): Promise<boolean>` devuelve true al cerrar la sesión local. Si devuelve false, mostrar error y permitir reintentar; conservar la sesión y no anunciar éxito ni redirigir manualmente. El Navbar del PR de Claude ya respeta este resultado; validado en integration/sprint-02.
 - Mostrar error del hook en /auth y en controles de sesión. Evitar duplicar la hidratación de tokens: hoy createClient detectSessionInUrl y /auth setSession leen el mismo enlace; coordinar una única fuente antes de cambiar /auth.
 - Persistencia local y autoRefreshToken se mantienen. No son sustitutos de RLS.
 
@@ -38,7 +38,7 @@ Mantener RPC `registrar_movimiento_repuesto` con parámetros existentes:
 | p_referencia_id, p_equipo_id, p_cliente_id | UUID o null | FKs de equipo/cliente comprobadas por DB; vínculo referencia_id aún sin FK |
 | p_usuario | text o null | Compatibilidad; propuesta ignora valor y deriva actor de auth.uid() |
 
-Devuelve UUID del movimiento. SQLSTATE 42501 indica denegación. Stock insuficiente, cantidad/tipo inválidos y repuesto inactivo devuelven error sin cambios parciales. Una salida bloquea la fila y verifica el stock dentro de la transacción. No reintentar escrituras automáticamente ante timeout: no hay clave de idempotencia y podría duplicarse un ingreso.
+Devuelve UUID del movimiento. SQLSTATE 42501 indica denegación. Stock insuficiente, cantidad/tipo inválidos y repuesto inactivo devuelven error sin cambios parciales. Una salida bloquea la fila y verifica el stock dentro de la transacción. Sin p_idempotency_key no reintentar escrituras automáticamente. El contrato Sprint 02 agrega deduplicación opcional, descrita al final.
 
 Leer repuestos y movimientos desde sus tablas. Crear repuestos por INSERT sigue permitido para staff autorizado; stock inicial >=0 queda auditado con la propuesta. Stock mínimo entero >=0. UPDATE directo de stock_actual, DELETE de repuestos y escrituras directas al historial quedan denegados; desactivar mediante activo=false. Los demás campos editables mantienen UPDATE por columna.
 
@@ -57,3 +57,19 @@ No mostrar éxito antes de respuesta de RPC. Usar try/catch/finally para liberar
 Se requieren NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY (anon o publishable). Ausencia, placeholders, URL insegura o clave privada detienen inicialización/build. NEXT_PUBLIC_APP_URL debe ser el origen del entorno, autorizado en Supabase Auth. Nunca guardar códigos de acceso en localStorage.
 
 Service worker solo cachea iconos y /_next/static; HTML, RSC, Auth y consultas quedan fuera. Limpia caches anteriores PowerCool. La navegación offline ya no promete datos operativos. CSP permite el origen Supabase configurado y conexiones Realtime de Supabase.
+
+## Sprint 02 — contrato vigente (sustituye los pendientes anteriores donde corresponda)
+
+Ver respuestas individuales a BR-01…BR-08 en BACKEND_RESPONSES.md. Staging Supabase real ya está disponible localmente: STAGING.md. La rama integration/sprint-02 integra f16ecca de Claude y los cambios de Codex; Codex la administra. Claude entrega nuevas correcciones en su propia rama y comunica el commit para incorporarlo. No se mergea master.
+
+- El hook agrega retrySession(): void y un timeout de validación/logout de 10 segundos. loading=false y error no nulo permiten mostrar Reintentar y Cerrar sesión. UI de error/AuthGate sigue a cargo de Claude.
+- Navbar/SwitchSessionButton del PR de Claude ya respetan signOut() === false y se probaron contra Auth real en integración. Mostrar error del hook en /auth continúa pendiente.
+- La RPC acepta p_idempotency_key UUID opcional; la clave identifica intención + usuario. Mismo payload/clave devuelve UUID original; otro payload devuelve 23505. Conservar clave ante error de red y reutilizarla solo para ese movimiento. Los nueve parámetros previos siguen siendo compatibles.
+- La función que modifica stock reside en private, inaccesible por Data API; el wrapper público comprueba autenticación, rol y módulo antes de leer la clave de idempotencia o escribir. p_usuario se ignora; actor uuid proviene de auth.uid().
+- Trámites requieren tipo/estado/moneda válidos, estado y moneda no nulos, monto opcional >=0 y cliente coherente con equipo. No se puede transferir equipo de cliente si contradice trámites asociados. Manejar SQLSTATE 23514 como validación, 42501 como denegación y 23505 de idempotencia como conflicto de intención.
+- updated_at de clientes y trámites se actualiza por trigger. No equivale a último servicio real; ese dato no está implementado.
+- Joins nulos confirmados con RLS real; ocho recorridos de escritorio/móvil abrieron equipos/[id] para los cuatro roles sin pageerror. Mantener fallbacks y botones por permiso.
+- No se aplicaron cambios en producción. Owner, grants e idempotencia nuevos están comprobados solo en staging hasta aprobación de migraciones.
+- Los avisos deben llegar con la app cerrada (confirmado por propietario). El sistema actual NO cumple: no anunciar push remoto. Propuesta y aceptación en NOTIFICATIONS_REQUIREMENTS.md.
+
+Los previews de Vercel no pueden usar el proyecto Supabase productivo conocido; si heredan ese URL fallarán explícitamente hasta configurar staging aprobado. Esta protección no despliega ni modifica variables remotas.

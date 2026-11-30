@@ -68,14 +68,17 @@ npm run lint   # ESLint
 
 Este proyecto usa Supabase.
 
-Para una base nueva de desarrollo: ejecutar `supabase-setup.sql` y después
-`supabase/proposals/stabilization.sql`. Configurar la URL y la clave pública en
-`.env.local`. Nunca usar `service_role` ni `sb_secret_` en variables `NEXT_PUBLIC_`.
+Para una base nueva de desarrollo: seguir [Supabase staging](docs/engineering/STAGING.md).
+La cadena en `supabase/migrations` y los comandos `staging:start`, `staging:status`
+y `staging:seed` preparan un entorno local con cuatro roles y datos ficticios.
+Configurar la URL y la clave pública en `.env.local`. Nunca usar `service_role`
+ni `sb_secret_` en variables `NEXT_PUBLIC_`.
 En producción, `NEXT_PUBLIC_APP_URL` debe coincidir con el dominio autorizado de Auth.
 
 No ejecutar el setup sobre producción: restablece permisos por defecto. La propuesta
 SQL requiere revisión, ensayo en staging y autorización humana antes de producción.
-El esquema remoto contiene migraciones que aún deben reconciliarse con el repositorio.
+Las cuatro migraciones remotas se preservan en `supabase/history` y se reconciliaron
+en el baseline local. La aplicación futura se detalla en el [plan de migraciones](docs/engineering/MIGRATION_PLAN.md).
 Consultar [auditoría](docs/engineering/AUDIT.md) y [pruebas](docs/engineering/TEST_REPORT.md).
 
 Tablas de negocio principales:

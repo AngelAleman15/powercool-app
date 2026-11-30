@@ -1,0 +1,40 @@
+{
+  "fastTests": {
+    "passed": 16,
+    "failed": 0
+  },
+  "supabaseTests": {
+    "passed": 15,
+    "failed": 0
+  },
+  "integratedBrowser": {
+    "passed": 8,
+    "failed": 0,
+    "roles": [
+      "admin",
+      "owner",
+      "tecnico",
+      "visor"
+    ],
+    "devices": [
+      "desktop Chromium",
+      "iPhone 13 emulation Chromium"
+    ]
+  },
+  "typecheck": "passed",
+  "integrationBuild": "passed",
+  "integrationLint": {
+    "passed": false,
+    "errors": 6,
+    "files": 5
+  },
+  "productionWrites": 0,
+  "productionPreflight": {
+    "invalidTypes": 0,
+    "invalidStates": 0,
+    "negativeAmounts": 0,
+    "invalidCurrencies": 0,
+    "mismatchedClients": 0
+  },
+  "remoteResourcesCreated": 0
+}

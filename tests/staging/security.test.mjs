@@ -94,3 +94,14 @@ test('Timestamps change and hidden private RPC is not exposed through Data API',
  const result=await admin.from('clientes').update({nombre:'Cliente ficticio actualizado'}).eq('id',clientA).select('updated_at').single();assert.equal(result.error,null);assert.ok(result.data.updated_at)
  assert.ok((await admin.rpc('registrar_movimiento_repuesto_core',{})).error)
 })
+
+test('Legacy RPC remains compatible and module revocation affects existing JWT immediately',async()=>{
+ const id=await part(),key=randomUUID()
+ const legacy=await admin.rpc('registrar_movimiento_repuesto',{p_repuesto_id:id,p_tipo:'ingreso',p_cantidad:1,p_usuario:'Operador'});assert.equal(legacy.error,null)
+ try {
+ assert.equal((await admin.from('role_permissions').update({can_access:true}).eq('role','tecnico').eq('module','repuestos')).error,null)
+ assert.equal((await movement(tecnico,id,1,key)).error,null)
+ }finally{assert.equal((await admin.from('role_permissions').update({can_access:false}).eq('role','tecnico').eq('module','repuestos')).error,null)}
+ assert.ok((await movement(tecnico,id,1,key)).error)
+ assert.deepEqual((await tecnico.from('repuestos').select('id').eq('id',id)).data,[])
+})

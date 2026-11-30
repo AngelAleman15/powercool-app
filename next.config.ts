@@ -1,4 +1,7 @@
 import type { NextConfig } from "next";
+import { validateDeploymentTarget } from "./lib/deploymentSafety";
+
+validateDeploymentTarget(process.env.VERCEL_ENV, process.env.NEXT_PUBLIC_SUPABASE_URL);
 
 const nextConfig: NextConfig = {
   async headers() {
