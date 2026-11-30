@@ -44,3 +44,7 @@ next-env.d.ts
 # Browser verification artifacts
 /test-results/
 /playwright-report/
+
+# Local staging tools and credentials
+/.local-tools/
+/.staging/

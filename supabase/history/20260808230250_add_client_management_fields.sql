@@ -1,0 +1,1 @@
+alter table public.clientes add column if not exists contacto text, add column if not exists rut text, add column if not exists estado text not null default 'activo'; alter table public.clientes drop constraint if exists clientes_estado_check; alter table public.clientes add constraint clientes_estado_check check (estado in ('activo', 'inactivo', 'suspendido'));
