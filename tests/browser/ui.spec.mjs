@@ -237,14 +237,18 @@ test.describe('UI · states and permissions', () => {
     await expect(page).toHaveURL(/\/$/)
   })
 
-  test('a session that cannot be validated returns to login with an explanation', async ({ page }) => {
+  test('a session that cannot be validated explains the error and offers retry', async ({ page }) => {
     await mockSupabase(page, { userError: true })
     await page.goto('/auth')
     await page.getByLabel('Correo electrónico').fill('ui@example.invalid')
     await page.getByLabel('Código de acceso', { exact: true }).fill('isolated-ui-password')
     await page.getByRole('button', { name: 'Ingresar' }).click()
     await expect(page.getByRole('alert').filter({ hasText: 'No se pudo validar el acceso' })).toBeVisible()
+    // BR-04: en rutas protegidas no se redirige en silencio; se ofrece Reintentar y Cerrar sesión.
     await page.goto('/equipos')
-    await expect(page).toHaveURL(/\/auth$/)
+    const panel = page.getByRole('alert').filter({ hasText: 'No se pudo validar tu sesión' })
+    await expect(panel).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Reintentar' })).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible()
   })
 })
