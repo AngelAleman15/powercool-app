@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import InternalNotificationCenter from "@/components/InternalNotificationCenter"
 import NotificationSettings from "@/components/NotificationSettings"
 import PageHeader from "@/components/PageHeader"
+import PushNotificationsPanel from "@/components/PushNotificationsPanel"
 import { useAuthSession } from "@/lib/useAuthSession"
 
 // Solo se muestran ajustes con funcionalidad real. Las secciones planificadas
@@ -37,16 +38,30 @@ export default function ConfiguracionPage() {
       <PageHeader title="Configuración" description="Alertas operativas y administración de accesos." />
 
       <div className="space-y-5">
-        <section aria-labelledby="settings-notifications" className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-          <div id="settings-notifications">
+        <section aria-labelledby="settings-alerts" className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+          <div id="settings-alerts">
             <SectionHeading
-              icon={<Icon><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></Icon>}
-              title="Notificaciones"
-              description="Alertas calculadas con los equipos, servicios y repuestos actuales."
+              icon={<Icon><path d="M12 9v4m0 3h.01M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z" /></Icon>}
+              title="Alertas internas"
+              description="Se calculan al abrir PowerCool con los equipos, servicios y repuestos actuales. No se envían fuera de la app."
             />
           </div>
           <div className="mt-5"><InternalNotificationCenter /></div>
-          <div className="mt-5 border-t border-slate-100 pt-5"><NotificationSettings /></div>
+        </section>
+
+        <section aria-labelledby="settings-push" className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+          <div id="settings-push">
+            <SectionHeading
+              icon={<Icon><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></Icon>}
+              title="Notificaciones push"
+              description="Avisos en este dispositivo aunque PowerCool esté cerrado. Se activan por dispositivo."
+            />
+          </div>
+          <div className="mt-5"><PushNotificationsPanel /></div>
+          <details className="mt-5 border-t border-slate-100 pt-4">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-700">Avisos mientras la app está abierta</summary>
+            <div className="mt-4"><NotificationSettings /></div>
+          </details>
         </section>
 
         {canManageUsers && (
