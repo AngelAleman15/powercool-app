@@ -8,6 +8,27 @@ import QRCodeComponent from "@/components/QRCodeComponent"
 import LoadErrorState from "@/components/LoadErrorState"
 import { CIUDADES_URUGUAY } from "@/lib/uruguayCities"
 
+async function fetchClienteDetalle(clienteId) {
+  const [clienteRes, equiposResOrdered, tramitesResOrdered] = await Promise.all([
+    supabase.from("clientes").select("*").eq("id", clienteId).single(),
+    supabase.from("equipos").select("*").eq("cliente_id", clienteId).order("created_at", { ascending: false }),
+    supabase.from("tramites").select("*, equipos(marca, modelo)").eq("cliente_id", clienteId).order("created_at", { ascending: false }),
+  ])
+
+  if (clienteRes.error && clienteRes.error.code !== "PGRST116") return { status: "error" }
+  if (!clienteRes.data) return { status: "missing" }
+
+  // Compatibilidad con esquemas viejos sin created_at en equipos/tramites.
+  const equiposRes = equiposResOrdered.error
+    ? await supabase.from("equipos").select("*").eq("cliente_id", clienteId)
+    : equiposResOrdered
+  const tramitesRes = tramitesResOrdered.error
+    ? await supabase.from("tramites").select("*, equipos(marca, modelo)").eq("cliente_id", clienteId)
+    : tramitesResOrdered
+
+  return { status: "ok", cliente: clienteRes.data, equipos: equiposRes.data || [], tramites: tramitesRes.data || [] }
+}
+
 export default function ClienteDetallePage() {
   const params = useParams()
   const router = useRouter()
@@ -148,64 +169,37 @@ export default function ClienteDetallePage() {
       .slice(0, 8)
   }, [formData.ciudad])
 
-  const cargarDatos = useCallback(async () => {
-    try {
-      const [clienteRes, equiposResOrdered, tramitesResOrdered] = await Promise.all([
-        supabase.from("clientes").select("*").eq("id", clienteId).single(),
-        supabase.from("equipos").select("*").eq("cliente_id", clienteId).order("created_at", { ascending: false }),
-        supabase
-          .from("tramites")
-          .select("*, equipos(marca, modelo)")
-          .eq("cliente_id", clienteId)
-          .order("created_at", { ascending: false }),
-      ])
-
-      if (clienteRes.error && clienteRes.error.code !== "PGRST116") {
+  // Todos los setState ocurren en callbacks de la promesa (react-hooks/set-state-in-effect).
+  const cargarDatos = useCallback(() => fetchClienteDetalle(clienteId)
+    .then((result) => {
+      if (result.status === "error") {
         setLoadFailed(true)
         return
       }
-
-      if (!clienteRes.data) {
+      if (result.status === "missing") {
         router.push("/clientes")
         return
       }
-
-      let equiposRes = equiposResOrdered
-      if (equiposResOrdered.error) {
-        // Compatibilidad con esquemas viejos sin created_at en equipos.
-        equiposRes = await supabase.from("equipos").select("*").eq("cliente_id", clienteId)
-      }
-
-      let tramitesRes = tramitesResOrdered
-      if (tramitesResOrdered.error) {
-        // Compatibilidad con esquemas viejos sin created_at en tramites.
-        tramitesRes = await supabase
-          .from("tramites")
-          .select("*, equipos(marca, modelo)")
-          .eq("cliente_id", clienteId)
-      }
-
+      const { cliente: data, equipos: equiposData, tramites: tramitesData } = result
       setLoadFailed(false)
-      setCliente(clienteRes.data)
-      setEquipos(equiposRes.data || [])
-      setTramites(tramitesRes.data || [])
-
+      setCliente(data)
+      setEquipos(equiposData)
+      setTramites(tramitesData)
       setFormData({
-        nombre: clienteRes.data.nombre || "",
-        email: clienteRes.data.email || "",
-        telefono: clienteRes.data.telefono || "",
-        direccion: clienteRes.data.direccion || "",
-        ciudad: clienteRes.data.ciudad || "",
-        latitud: clienteRes.data.latitud ?? "",
-        longitud: clienteRes.data.longitud ?? "",
+        nombre: data.nombre || "",
+        email: data.email || "",
+        telefono: data.telefono || "",
+        direccion: data.direccion || "",
+        ciudad: data.ciudad || "",
+        latitud: data.latitud ?? "",
+        longitud: data.longitud ?? "",
       })
-    } catch (error) {
+    })
+    .catch((error) => {
       console.error("Error cargando detalle del cliente:", error)
       setLoadFailed(true)
-    } finally {
-      setLoading(false)
-    }
-  }, [clienteId, router])
+    })
+    .finally(() => setLoading(false)), [clienteId, router])
 
   useEffect(() => {
     if (!clienteId) return

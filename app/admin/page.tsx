@@ -65,33 +65,25 @@ export default function AdminPage() {
   const canEditAdminRole = currentRole === "admin"
   const canManageRoles = currentRole === "admin" || currentRole === "owner"
 
-  const loadAdminData = useCallback(async () => {
-    try {
-      const [profilesRes, permissionsRes] = await Promise.all([
-        supabase.from("profiles").select("id, email, full_name, role").order("full_name", { ascending: true }),
-        supabase.from("role_permissions").select("role, module, can_access").order("role", { ascending: true }),
-      ])
-
-      if (profilesRes.error) {
-        throw profilesRes.error
-      }
-
-      if (permissionsRes.error) {
-        throw permissionsRes.error
-      }
-
+  // Todos los setState ocurren en callbacks de la promesa (react-hooks/set-state-in-effect).
+  const loadAdminData = useCallback(() => Promise.all([
+    supabase.from("profiles").select("id, email, full_name, role").order("full_name", { ascending: true }),
+    supabase.from("role_permissions").select("role, module, can_access").order("role", { ascending: true }),
+  ])
+    .then(([profilesRes, permissionsRes]) => {
+      if (profilesRes.error) throw profilesRes.error
+      if (permissionsRes.error) throw permissionsRes.error
       setError("")
       setProfiles((profilesRes.data || []) as ProfileRow[])
       setPermissionsRows((permissionsRes.data || []) as PermissionRow[])
-    } catch (loadError) {
+    })
+    .catch((loadError) => {
       console.error("No se pudo cargar el panel de admin", loadError)
       setProfiles([])
       setPermissionsRows([])
       setError("No se pudo cargar el panel de administración.")
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+    })
+    .finally(() => setLoading(false)), [])
 
   useEffect(() => {
     void loadAdminData()

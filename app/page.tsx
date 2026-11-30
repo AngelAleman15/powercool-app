@@ -135,41 +135,42 @@ export default function Home() {
   const [chartRenderKey, setChartRenderKey] = useState(0)
   const { displayName, permissions, loading: authLoading } = useAuthSession()
 
-  const loadDashboard = useCallback(async () => {
-    try {
-      const empty = { data: [], error: null }
-      const canEquipos = permissions?.equipos !== false
-      const canClientes = permissions?.clientes !== false
-      const canTramites = permissions?.tramites !== false
-      const canRepuestos = permissions?.repuestos !== false
-      const [equipmentRes, clientsRes, servicesRes, partsRes] = await Promise.all([
-        canEquipos ? supabase.from("equipos").select("id, marca, modelo, cliente_id, created_at") : Promise.resolve(empty),
-        canClientes ? supabase.from("clientes").select("id, nombre, estado, created_at") : Promise.resolve(empty),
-        canTramites ? supabase.from("tramites").select("id, tipo, estado, created_at, fecha_programada, cliente_id, equipo_id, clientes(nombre), equipos(marca, modelo)").order("created_at", { ascending: false }) : Promise.resolve(empty),
-        canRepuestos ? supabase.from("repuestos").select("id, stock_actual, stock_minimo, created_at") : Promise.resolve(empty),
-      ])
-      if (equipmentRes.error || clientsRes.error || servicesRes.error || partsRes.error) throw new Error("sync")
-
-      const realEquipment = (equipmentRes.data || []) as Equipment[]
-      const realClients = (clientsRes.data || []) as Client[]
-      const realServices = (servicesRes.data || []) as Service[]
-      const realParts = (partsRes.data || []) as Part[]
-      const components = realParts.filter(hasLowStock).length
-      setError("")
-      setEquipment(realEquipment)
-      setClients(realClients)
-      setServices(realServices)
-      setParts(realParts)
-      setStats({
-        equipment: realEquipment.length,
-        clients: realClients.filter((client) => client.estado === "activo").length,
-        pending: realServices.filter((service) => service.tipo === "mantenimiento" && ["pendiente", "en_proceso"].includes(service.estado || "")).length,
-        components,
+  // Todos los setState ocurren en callbacks de la promesa (react-hooks/set-state-in-effect).
+  const loadDashboard = useCallback(() => {
+    const empty = { data: [], error: null }
+    const canEquipos = permissions?.equipos !== false
+    const canClientes = permissions?.clientes !== false
+    const canTramites = permissions?.tramites !== false
+    const canRepuestos = permissions?.repuestos !== false
+    return Promise.all([
+      canEquipos ? supabase.from("equipos").select("id, marca, modelo, cliente_id, created_at") : Promise.resolve(empty),
+      canClientes ? supabase.from("clientes").select("id, nombre, estado, created_at") : Promise.resolve(empty),
+      canTramites ? supabase.from("tramites").select("id, tipo, estado, created_at, fecha_programada, cliente_id, equipo_id, clientes(nombre), equipos(marca, modelo)").order("created_at", { ascending: false }) : Promise.resolve(empty),
+      canRepuestos ? supabase.from("repuestos").select("id, stock_actual, stock_minimo, created_at") : Promise.resolve(empty),
+    ])
+      .then(([equipmentRes, clientsRes, servicesRes, partsRes]) => {
+        if (equipmentRes.error || clientsRes.error || servicesRes.error || partsRes.error) throw new Error("sync")
+        const realEquipment = (equipmentRes.data || []) as Equipment[]
+        const realClients = (clientsRes.data || []) as Client[]
+        const realServices = (servicesRes.data || []) as Service[]
+        const realParts = (partsRes.data || []) as Part[]
+        setError("")
+        setEquipment(realEquipment)
+        setClients(realClients)
+        setServices(realServices)
+        setParts(realParts)
+        setStats({
+          equipment: realEquipment.length,
+          clients: realClients.filter((client) => client.estado === "activo").length,
+          pending: realServices.filter((service) => service.tipo === "mantenimiento" && ["pendiente", "en_proceso"].includes(service.estado || "")).length,
+          components: realParts.filter(hasLowStock).length,
+        })
       })
-    } catch {
-      setError("No se pudo cargar el resumen. Revisa tu conexión e inténtalo nuevamente.")
-      setEquipment([]); setClients([]); setServices([]); setParts([]); setStats({ equipment: 0, clients: 0, pending: 0, components: 0 })
-    } finally { setLoading(false); setHasLoaded(true) }
+      .catch(() => {
+        setError("No se pudo cargar el resumen. Revisa tu conexión e inténtalo nuevamente.")
+        setEquipment([]); setClients([]); setServices([]); setParts([]); setStats({ equipment: 0, clients: 0, pending: 0, components: 0 })
+      })
+      .finally(() => { setLoading(false); setHasLoaded(true) })
   }, [permissions])
 
   useEffect(() => { if (!authLoading) void loadDashboard() }, [authLoading, loadDashboard])
