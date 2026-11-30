@@ -95,7 +95,7 @@ Tablas de negocio principales:
 - Auth por magic link esta integrado con perfiles y roles (`admin`, `tecnico`, `visor`).
 - La auditoría detectó brechas en permisos por módulo, inserción de perfiles y autorización de la RPC de inventario en producción.
 - La corrección SQL está preparada y probada aisladamente; requiere aprobación antes de aplicarse a producción. No se considera cerrada por existir en esta rama.
-- Para entorno productivo multiempresa, el siguiente endurecimiento recomendado es agregar tenant/empresa a las politicas RLS.
+- Arquitectura privada single-tenant para una única empresa, confirmada en [ADR-001](docs/architecture/ADR-001-single-tenant.md). Sin registro público, organizaciones ni tenants; permisos por roles y módulos aplicados en Supabase mediante RLS.
 
 ## Arquitectura (Resumen)
 
@@ -114,7 +114,7 @@ Tablas de negocio principales:
 
 ## Siguiente Sprint Recomendado
 
-1. Tenant/empresa en RLS si el sistema se vende a mas de una organizacion.
+1. Verificar el cierre de registro público y la autorización RLS en el entorno aprobado, según ADR-001.
 2. Inventario transaccional unido a tramites (consumo por OT, kardex, auditoria).
 3. Auditoria de cambios en entidades criticas.
 4. Refactor de pantallas grandes en componentes reutilizables.

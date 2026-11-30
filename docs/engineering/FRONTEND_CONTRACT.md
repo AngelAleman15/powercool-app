@@ -73,3 +73,11 @@ Ver respuestas individuales a BR-01…BR-08 en BACKEND_RESPONSES.md. Staging Sup
 - Los avisos deben llegar con la app cerrada (confirmado por propietario). El sistema actual NO cumple: no anunciar push remoto. Propuesta y aceptación en NOTIFICATIONS_REQUIREMENTS.md.
 
 Los previews de Vercel no pueden usar el proyecto Supabase productivo conocido; si heredan ese URL fallarán explícitamente hasta configurar staging aprobado. Esta protección no despliega ni modifica variables remotas.
+
+## ADR-001 — decisión oficial aceptada
+
+El propietario confirmó uso interno privado para una única empresa. Se mantiene single-tenant y se retira TENANT-01 como bloqueo. No implementar registro público, elección de rol al activar acceso, autoasignación de roles ni flujos de organizaciones/tenants. Referencia: [ADR-001](../architecture/ADR-001-single-tenant.md).
+
+Supabase Auth debe rechazar signup público; shouldCreateUser: false es obligatorio en enlaces de acceso y no sustituye la configuración del servidor. Los perfiles se crean durante aprovisionamiento autorizado; su inserción directa por el propio usuario queda denegada. La migración 20261130224751 también rechaza cambios del rol propio incluso para admin/owner. Administradores autorizados siguen gestionando otras cuentas según jerarquía; postgres/service_role se reservan para mantenimiento confiable.
+
+Esta decisión no autoriza cambios en producción ni cierra las brechas pendientes de aplicar allí. La confirmación single-tenant no elimina RLS ni permisos por módulo.

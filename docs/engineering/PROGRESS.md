@@ -26,19 +26,25 @@ Rama: feature/codex-stabilization. Worktree aislado administrado por Codex.
 - Auth por correo real, contraseñas de cuenta de prueba, expiración real y refresh/revocación con Supabase no están verificados de extremo a extremo.
 - No hay Docker/Supabase CLI local; PGlite valida SQL y políticas pero no reemplaza Supabase Auth/PostgREST ni múltiples conexiones concurrentes.
 - Reconciliar migraciones remotas y generar migración formal con CLI, ensayar en staging y repetir advisors antes de producción.
-- Confirmar si el alcance comercial es una organización. No hay aislamiento multiempresa; agregar tenants requiere aprobación arquitectónica.
+- Resuelto por ADR-001: el propietario confirmó una única empresa interna. Single-tenant es el alcance oficial y multiempresa deja de ser un bloqueo.
 - No se modificó Firebase; búsqueda de código activo no encontró referencias.
 
 ## Decisiones que requieren aprobación
 
-Aplicar migraciones/RLS/grants en producción; desplegar o fusionar en master; adoptar arquitectura multiempresa. No se realizaron estas acciones. Ver SQL concreto en supabase/proposals/stabilization.sql y condiciones de ensayo en TEST_REPORT.md.
+Aplicar migraciones/RLS/grants en producción; desplegar o fusionar en master. No se realizaron estas acciones. Ver SQL concreto en supabase/proposals/stabilization.sql y condiciones de ensayo en TEST_REPORT.md.
 
 ## Sprint 02 — avance y bloqueos actuales
 
-Supersede los pendientes del Sprint 01 en cuanto a pruebas locales: existe Supabase real en WSL, cadena reproducible de tres migraciones, cuatro usuarios ficticios y 15 pruebas de backend real, además de 16 regresiones rápidas y ocho recorridos de navegador sobre integración. Ver SPRINT_02_REPORT.md y STAGING.md.
+Supersede los pendientes del Sprint 01 en cuanto a pruebas locales: existe Supabase real en WSL, cadena reproducible de cuatro migraciones, cuatro usuarios ficticios y 16 pruebas de backend real, además de 16 regresiones rápidas y ocho recorridos de navegador sobre integración. Ver SPRINT_02_REPORT.md y STAGING.md.
 
 La recuperación se ensayó mediante rollback y dump/restore en una DB local separada. Las cuatro migraciones productivas se recuperaron y archivaron con hashes; la cadena local usa un baseline consolidado que no debe aplicarse a producción. MIGRATION_PLAN.md detalla requisitos, transacciones, compatibilidad y recuperación.
 
 BR-01…BR-08 tienen respuesta individual en BACKEND_RESPONSES.md. integration/sprint-02 queda a cargo de Codex. Claude debe entregar las seis correcciones lint y UI de error/reintento en su rama. El contrato de logout ya se probó con su Navbar/SwitchSessionButton.
 
-Bloqueos reales: brechas de producción sin aplicar; aprobación y ensayo del mecanismo de backup/restore productivo; seis errores frontend; requisito confirmado de avisos con app cerrada aún sin implementación; staging remoto requiere aprobación y cupo gratuito. No se implementó multiempresa ni se crearon recursos remotos.
+Bloqueos reales: brechas de producción sin aplicar; aprobación y ensayo del mecanismo de backup/restore productivo; seis errores frontend; requisito confirmado de avisos con app cerrada aún sin implementación; staging remoto requiere aprobación y cupo gratuito. Single-tenant confirmado por ADR-001; no se requiere multiempresa. No se crearon recursos remotos.
+
+## ADR-001 — 2026-11-30
+
+Decisión arquitectónica aceptada en docs/architecture/ADR-001-single-tenant.md. TENANT-01 cerrado por definición de alcance; aislamiento multiempresa retirado de los requisitos y bloqueos de entrega. Se conserva single-tenant privado, sin registro público, con acceso autorizado, RLS, roles/módulos y sin autoasignación de roles.
+
+Se prepara una cuarta migración únicamente para staging que bloquea cambios del rol propio y la inserción directa del perfil propio. La configuración local ya deshabilita signup; la prueba negativa de registro verifica el servidor Auth real. El estado de Auth alojado sigue pendiente de verificación; no se modificó producción.

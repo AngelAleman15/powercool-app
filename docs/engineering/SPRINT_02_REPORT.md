@@ -5,8 +5,8 @@ Se trabajó en feature/codex-stabilization. integration/sprint-02 integra el PR 
 ## Validación ejecutada
 
 - Supabase CLI 3.4.0 y Docker 29.1.3 instalados localmente; PostgreSQL 17.12.0.002, Auth, PostgREST, Kong y Mailpit reales. Ya no se usa PGlite como prueba de Auth/RLS/concurrencia de este sprint.
-- Reset completo desde cero con tres migraciones, incluyendo reconciliación local de las cuatro migraciones históricas, y seed ficticio de cuatro roles. Sin datos personales de producción.
-- 16 pruebas rápidas pasan; 15 pruebas Supabase real pasan; ocho Chromium de integración pasan (cuatro roles × escritorio/móvil).
+- Reset completo desde cero con cuatro migraciones, incluyendo reconciliación local de las cuatro migraciones históricas, y seed ficticio de cuatro roles. Sin datos personales de producción.
+- 16 pruebas rápidas pasan; 16 pruebas Supabase real pasan; ocho Chromium de integración pasan (cuatro roles × escritorio/móvil).
 - Auth: contraseña, error de contraseña, magic link entregado por SMTP local, verificación del enlace, getUser, rotación de refresh, logout y refresh revocado, JWT con firma inválida y JWT local correctamente firmado pero expirado.
 - Permisos: anon, visor, técnico, owner y admin; perfil propio no puede promoverse; owner no administra admin; revocación del módulo afecta al JWT existente; joins relacionados devuelven null sin filtrar clientes.
 - Inventario: actor real, stock inicial auditado, historial inmutable, RPC anterior compatible, idempotencia concurrente de ocho solicitudes, conflicto de payload, rollback sin consumir clave, salida con dos conexiones sin sobregiro y bloqueo de técnico sin módulo.
@@ -23,7 +23,7 @@ Primer baseline tenía FKs antes de PKs de tablas referenciadas: se reordenó y 
 
 Solo se ejecutaron SELECT de metadatos/historial y conteos agregados de integridad. Cero SQL de modificación, correos reales, compras, recursos remotos nuevos, merges o despliegues productivos. Los P0 de profiles/RPC y la lectura excesiva por módulo siguen abiertos en producción. El preflight de tipos/estados/importes/monedas/vínculos dio cero anomalías, sin copiar filas.
 
-La prueba de correo es real dentro de Mailpit local, no prueba un proveedor SMTP externo. No se verificaron Storage, Realtime, cámara física, push remoto ni todos los CRUD desde navegador. Build usa configuración pública de staging, no certifica variables de Production. El producto se trata como una organización, sujeto a confirmación del propietario.
+La prueba de correo es real dentro de Mailpit local, no prueba un proveedor SMTP externo. No se verificaron Storage, Realtime, cámara física, push remoto ni todos los CRUD desde navegador. Build usa configuración pública de staging, no certifica variables de Production. El propietario confirmó el alcance interno single-tenant mediante ADR-001; multiempresa no es un bloqueo de entrega.
 
 El cliente confirmó avisos con la app cerrada: las notificaciones actuales no satisfacen el requisito y siguen como bloqueo P1. No se anunció soporte push remoto. Staging remoto gratuito no fue creado; la organización ya muestra dos proyectos activos y hace falta confirmar plan/cupo y autorización.
 

@@ -4,7 +4,7 @@
     "failed": 0
   },
   "supabaseTests": {
-    "passed": 15,
+    "passed": 16,
     "failed": 0
   },
   "integratedBrowser": {
@@ -36,5 +36,6 @@
     "invalidCurrencies": 0,
     "mismatchedClients": 0
   },
-  "remoteResourcesCreated": 0
+  "remoteResourcesCreated": 0,
+  "architectureDecision": "ADR-001 accepted: private single-tenant, no public signup or self-assigned roles"
 }
