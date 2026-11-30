@@ -31,7 +31,6 @@ export default function Tramites() {
   const [tipoTramite, setTipoTramite] = useState("mantenimiento")
   const [editingTramite, setEditingTramite] = useState(null)
   const [estadoMenuAbierto, setEstadoMenuAbierto] = useState(null)
-  const closeEstadoMenuRef = useRef(null)
   const quickServiceOpenedRef = useRef(false)
   
   const [formData, setFormData] = useState({
@@ -62,14 +61,6 @@ export default function Tramites() {
 
     document.addEventListener("pointerdown", cerrarMenuEstado)
     return () => document.removeEventListener("pointerdown", cerrarMenuEstado)
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      if (closeEstadoMenuRef.current) {
-        clearTimeout(closeEstadoMenuRef.current)
-      }
-    }
   }, [])
 
   const cargarDatos = useCallback(async () => {
@@ -266,22 +257,6 @@ export default function Tramites() {
     })
   }
 
-  const openEstadoMenu = (tramiteId) => {
-    if (closeEstadoMenuRef.current) {
-      clearTimeout(closeEstadoMenuRef.current)
-    }
-    setEstadoMenuAbierto(tramiteId)
-  }
-
-  const scheduleCloseEstadoMenu = (tramiteId) => {
-    if (closeEstadoMenuRef.current) {
-      clearTimeout(closeEstadoMenuRef.current)
-    }
-    closeEstadoMenuRef.current = setTimeout(() => {
-      setEstadoMenuAbierto((prev) => (prev === tramiteId ? null : prev))
-    }, 160)
-  }
-
   const getEstadoBadge = (estado, tramiteId, canChange = true) => {
     const estilos = {
       pendiente: "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200",
@@ -308,20 +283,18 @@ export default function Tramites() {
     return (
       <div
         className="relative estado-menu-wrapper"
-        onMouseEnter={() => openEstadoMenu(tramiteId)}
-        onMouseLeave={() => scheduleCloseEstadoMenu(tramiteId)}
+        onKeyDown={(event) => { if (event.key === "Escape") setEstadoMenuAbierto(null) }}
       >
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation()
-            if (closeEstadoMenuRef.current) {
-              clearTimeout(closeEstadoMenuRef.current)
-            }
             setEstadoMenuAbierto((prev) => (prev === tramiteId ? null : tramiteId))
           }}
           className={`min-h-8 px-2.5 py-1 rounded-full text-xs font-semibold ${estilos[estado]} hover:brightness-95 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2`}
-          title="Haz clic para cambiar estado"
+          title="Cambiar estado"
+          aria-haspopup="true"
+          aria-expanded={estadoMenuAbierto === tramiteId}
         >
           {textos[estado]}
         </button>
@@ -329,8 +302,6 @@ export default function Tramites() {
         {estadoMenuAbierto === tramiteId && (
           <div
             className="absolute left-0 top-full mt-1 z-30 min-w-[160px] rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10"
-            onMouseEnter={() => openEstadoMenu(tramiteId)}
-            onMouseLeave={() => scheduleCloseEstadoMenu(tramiteId)}
           >
             {Object.entries(textos).map(([estadoKey, estadoLabel]) => (
               <button
