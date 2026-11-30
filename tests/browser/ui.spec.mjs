@@ -60,8 +60,13 @@ async function mockSupabase(page, { role = 'admin', data = 'ok', userError = fal
     if (!path.startsWith('/rest/v1/')) return route.abort()
 
     const table = path.slice('/rest/v1/'.length)
+    // .single() pide un objeto; .maybeSingle() y las listas reciben un array.
     const wantsObject = (request.headers().accept || '').includes('vnd.pgrst.object')
-    if (table === 'profiles') return route.fulfill({ json: wantsObject ? profiles[0] : profiles })
+    const idFilter = url.searchParams.get('id')?.replace('eq.', '')
+    if (table === 'profiles') {
+      const rows = idFilter ? profiles.filter((row) => row.id === idFilter) : profiles
+      return route.fulfill({ json: wantsObject ? rows[0] : rows })
+    }
     if (table === 'role_permissions') {
       const roleFilter = url.searchParams.get('role')?.replace('eq.', '')
       return route.fulfill({ json: roleFilter ? rolePermissions(roleFilter) : ['admin', 'owner', 'tecnico', 'visor'].flatMap(rolePermissions) })
@@ -71,7 +76,6 @@ async function mockSupabase(page, { role = 'admin', data = 'ok', userError = fal
     if (data === 'slow') await new Promise((resolve) => setTimeout(resolve, 2500))
 
     const rows = data === 'empty' ? [] : fixtures[table] || []
-    const idFilter = url.searchParams.get('id')?.replace('eq.', '')
     const filtered = idFilter ? rows.filter((row) => String(row.id) === idFilter) : rows
     if (wantsObject) {
       return filtered[0] ? route.fulfill({ json: filtered[0] }) : route.fulfill({ status: 406, json: { code: 'PGRST116', message: 'no rows' } })
@@ -86,6 +90,7 @@ async function signIn(page) {
   await page.getByLabel('Código de acceso', { exact: true }).fill('isolated-ui-password')
   await page.getByRole('button', { name: 'Ingresar' }).click()
   await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole('heading', { name: /Bienvenido/ })).toBeVisible()
 }
 
 async function expectNoHorizontalOverflow(page, label) {
@@ -94,13 +99,14 @@ async function expectNoHorizontalOverflow(page, label) {
 }
 
 const ROUTES = ['/', '/clientes', '/clientes/c1', '/equipos', '/equipos/nuevo', '/equipos/e1', '/tramites', '/tramites/t1', '/calendario', '/inventario', '/escanear-qr', '/configuracion', '/admin']
+const SCREENSHOT_ROUTES = ['/', '/tramites', '/inventario', '/admin', '/configuracion', '/clientes']
 const VIEWPORTS = [[360, 800], [390, 844], [768, 1024], [1280, 720], [1440, 900], [1920, 1080]]
 
 test.describe('UI · layout', () => {
   test.skip(({ isMobile }) => isMobile, 'viewports are set explicitly')
 
   for (const [width, height] of VIEWPORTS) {
-    test(`all routes render without overflow at ${width}x${height}`, async ({ page }) => {
+    test(`all routes render without overflow at ${width}x${height}`, async ({ page }, testInfo) => {
       const errors = []
       page.on('pageerror', (error) => errors.push(error.message))
       await page.setViewportSize({ width, height })
@@ -109,8 +115,12 @@ test.describe('UI · layout', () => {
       for (const route of ROUTES) {
         await page.goto(route)
         await expect(page.locator('h1').first(), route).toBeVisible()
+        await expect(page, `${route} must not redirect`).toHaveURL(new RegExp(`${route.replace(/\//g, '\/')}$`))
         await page.waitForLoadState('networkidle')
         await expectNoHorizontalOverflow(page, `${route} @${width}`)
+        if ([390, 1280].includes(width) && SCREENSHOT_ROUTES.includes(route)) {
+          await page.screenshot({ path: testInfo.outputPath(`${width}${route.replace(/\//g, '_') || '_home'}.png`), fullPage: width === 390 })
+        }
       }
       expect(errors).toEqual([])
     })
@@ -211,8 +221,17 @@ test.describe('UI · states and permissions', () => {
   })
 
   test('a failed sign-out keeps the session and says so', async ({ page }) => {
+    // Un 500 del servidor no impide el cierre local (supabase-js lo ignora con scope local).
+    // signOut() devuelve false solo si falla lo local: se simula un almacenamiento que no permite borrar el token.
     await mockSupabase(page, { logoutError: true })
     await signIn(page)
+    await page.evaluate(() => {
+      const original = Storage.prototype.removeItem
+      Storage.prototype.removeItem = function (key) {
+        if (String(key).endsWith('-auth-token')) throw new Error('storage locked')
+        return original.call(this, key)
+      }
+    })
     await page.getByRole('button', { name: 'Cerrar sesión' }).click()
     await expect(page.getByRole('alert').filter({ hasText: 'No se pudo cerrar la sesión' })).toBeVisible()
     await expect(page).toHaveURL(/\/$/)

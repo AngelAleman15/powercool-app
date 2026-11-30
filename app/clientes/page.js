@@ -939,7 +939,7 @@ export default function Clientes() {
                   {tramitesDetalle.map((tramite) => {
                     const estadoConfig = {
                       pendiente: { bg: "bg-yellow-50", border: "border-yellow-300", text: "text-yellow-700", label: "Pendiente" },
-                      en_proceso: { bg: "bg-blue-50", border: "border-blue-300", text: "text-blue-700", label: "En Proceso" },
+                      en_proceso: { bg: "bg-blue-50", border: "border-blue-300", text: "text-blue-700", label: "En proceso" },
                       completado: { bg: "bg-green-50", border: "border-green-300", text: "text-green-700", label: "Completado" },
                       cancelado: { bg: "bg-red-50", border: "border-red-300", text: "text-red-700", label: "Cancelado" }
                     }
