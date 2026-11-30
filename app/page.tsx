@@ -49,14 +49,14 @@ function Icon({ name, className = "" }: { name: keyof typeof iconPaths; classNam
 
 function clientName(service: Service, clients: Client[]) {
   const joined = Array.isArray(service.clientes) ? service.clientes[0] : service.clientes
-  return joined?.nombre || clients.find((client) => String(client.id) === String(service.cliente_id))?.nombre || "Cliente sin asignar"
+  return joined?.nombre || clients.find((client) => String(client.id) === String(service.cliente_id))?.nombre || (service.cliente_id ? "Cliente no disponible" : "Sin cliente asignado")
 }
 
 function equipmentName(service: Service, equipment: Equipment[]) {
   const joined = Array.isArray(service.equipos) ? service.equipos[0] : service.equipos
   if (joined?.marca || joined?.modelo) return `${joined.marca || "Equipo"} ${joined.modelo || ""}`.trim()
   const found = equipment.find((item) => String(item.id) === String(service.equipo_id))
-  return found ? `${found.marca || "Equipo"} ${found.modelo || ""}`.trim() : "Equipo sin identificar"
+  return found ? `${found.marca || "Equipo"} ${found.modelo || ""}`.trim() : service.equipo_id ? "Equipo no disponible" : "Sin equipo asignado"
 }
 
 function relativeDate(value?: string) {
@@ -70,7 +70,7 @@ function relativeDate(value?: string) {
   return `Hace ${Math.floor(days / 7)} semanas`
 }
 
-// Estados de trámites (servicios), no del equipo: no deben mostrarse como "Operativo" o "Fuera de servicio".
+// Estados de servicios (tabla tramites), no del equipo: no deben mostrarse como "Operativo" o "Fuera de servicio".
 function statusMeta(status?: string) {
   if (status === "completado") return { label: "Completado", dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-700" }
   if (status === "en_proceso") return { label: "En proceso", dot: "bg-blue-500", chip: "bg-blue-50 text-blue-700" }
@@ -135,45 +135,51 @@ export default function Home() {
   const [chartRenderKey, setChartRenderKey] = useState(0)
   const { displayName, permissions, loading: authLoading } = useAuthSession()
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true)
-    setError("")
-    try {
-      const empty = { data: [], error: null }
-      const canEquipos = permissions?.equipos !== false
-      const canClientes = permissions?.clientes !== false
-      const canTramites = permissions?.tramites !== false
-      const canRepuestos = permissions?.repuestos !== false
-      const [equipmentRes, clientsRes, servicesRes, partsRes] = await Promise.all([
-        canEquipos ? supabase.from("equipos").select("id, marca, modelo, cliente_id, created_at") : Promise.resolve(empty),
-        canClientes ? supabase.from("clientes").select("id, nombre, estado, created_at") : Promise.resolve(empty),
-        canTramites ? supabase.from("tramites").select("id, tipo, estado, created_at, fecha_programada, cliente_id, equipo_id, clientes(nombre), equipos(marca, modelo)").order("created_at", { ascending: false }) : Promise.resolve(empty),
-        canRepuestos ? supabase.from("repuestos").select("id, stock_actual, stock_minimo, created_at") : Promise.resolve(empty),
-      ])
-      if (equipmentRes.error || clientsRes.error || servicesRes.error || partsRes.error) throw new Error("sync")
-
-      const realEquipment = (equipmentRes.data || []) as Equipment[]
-      const realClients = (clientsRes.data || []) as Client[]
-      const realServices = (servicesRes.data || []) as Service[]
-      const realParts = (partsRes.data || []) as Part[]
-      const components = realParts.filter(hasLowStock).length
-      setEquipment(realEquipment)
-      setClients(realClients)
-      setServices(realServices)
-      setParts(realParts)
-      setStats({
-        equipment: realEquipment.length,
-        clients: realClients.filter((client) => client.estado === "activo").length,
-        pending: realServices.filter((service) => service.tipo === "mantenimiento" && ["pendiente", "en_proceso"].includes(service.estado || "")).length,
-        components,
+  // Todos los setState ocurren en callbacks de la promesa (react-hooks/set-state-in-effect).
+  const loadDashboard = useCallback(() => {
+    const empty = { data: [], error: null }
+    const canEquipos = permissions?.equipos !== false
+    const canClientes = permissions?.clientes !== false
+    const canTramites = permissions?.tramites !== false
+    const canRepuestos = permissions?.repuestos !== false
+    return Promise.all([
+      canEquipos ? supabase.from("equipos").select("id, marca, modelo, cliente_id, created_at") : Promise.resolve(empty),
+      canClientes ? supabase.from("clientes").select("id, nombre, estado, created_at") : Promise.resolve(empty),
+      canTramites ? supabase.from("tramites").select("id, tipo, estado, created_at, fecha_programada, cliente_id, equipo_id, clientes(nombre), equipos(marca, modelo)").order("created_at", { ascending: false }) : Promise.resolve(empty),
+      canRepuestos ? supabase.from("repuestos").select("id, stock_actual, stock_minimo, created_at") : Promise.resolve(empty),
+    ])
+      .then(([equipmentRes, clientsRes, servicesRes, partsRes]) => {
+        if (equipmentRes.error || clientsRes.error || servicesRes.error || partsRes.error) throw new Error("sync")
+        const realEquipment = (equipmentRes.data || []) as Equipment[]
+        const realClients = (clientsRes.data || []) as Client[]
+        const realServices = (servicesRes.data || []) as Service[]
+        const realParts = (partsRes.data || []) as Part[]
+        setError("")
+        setEquipment(realEquipment)
+        setClients(realClients)
+        setServices(realServices)
+        setParts(realParts)
+        setStats({
+          equipment: realEquipment.length,
+          clients: realClients.filter((client) => client.estado === "activo").length,
+          pending: realServices.filter((service) => service.tipo === "mantenimiento" && ["pendiente", "en_proceso"].includes(service.estado || "")).length,
+          components: realParts.filter(hasLowStock).length,
+        })
       })
-    } catch {
-      setError("No se pudo cargar el resumen. Revisa tu conexión e inténtalo nuevamente.")
-      setEquipment([]); setClients([]); setServices([]); setParts([]); setStats({ equipment: 0, clients: 0, pending: 0, components: 0 })
-    } finally { setLoading(false); setHasLoaded(true) }
+      .catch(() => {
+        setError("No se pudo cargar el resumen. Revisa tu conexión e inténtalo nuevamente.")
+        setEquipment([]); setClients([]); setServices([]); setParts([]); setStats({ equipment: 0, clients: 0, pending: 0, components: 0 })
+      })
+      .finally(() => { setLoading(false); setHasLoaded(true) })
   }, [permissions])
 
-  useEffect(() => { if (!authLoading) loadDashboard() }, [authLoading, loadDashboard])
+  useEffect(() => { if (!authLoading) void loadDashboard() }, [authLoading, loadDashboard])
+
+  const reloadDashboard = () => {
+    setLoading(true)
+    setError("")
+    void loadDashboard()
+  }
 
   useEffect(() => {
     if (pathname !== "/") return
@@ -220,7 +226,7 @@ export default function Home() {
 
       {notificationsOpen && <section aria-label="Alertas operativas" className="mb-7 rounded-xl border border-slate-200 bg-white p-5"><div className="mb-4 flex items-start justify-between gap-4"><div><h2 className="text-base font-bold">Alertas operativas</h2><p className="mt-1 text-sm text-slate-500">Equipos críticos, mantenimientos de los próximos 14 días y stock bajo.</p></div><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-lg px-2 py-1 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900">Cerrar</button></div><InternalNotificationCenter /></section>}
 
-      {error && <Notice tone="error" className="mb-6" action={<button type="button" onClick={() => void loadDashboard()} className="font-semibold underline-offset-4 hover:underline">Reintentar</button>}>{error}</Notice>}
+      {error && <Notice tone="error" className="mb-6" action={<button type="button" onClick={reloadDashboard} className="font-semibold underline-offset-4 hover:underline">Reintentar</button>}>{error}</Notice>}
 
       <section className="grid grid-cols-2 gap-3 border-b border-slate-200 pb-6 sm:gap-5 sm:pb-7 xl:grid-cols-4">
         {metrics.map((metric) => (

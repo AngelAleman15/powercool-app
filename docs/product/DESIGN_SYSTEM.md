@@ -26,9 +26,13 @@ En Tailwind se usan equivalentes `slate-*` y `blue-600/700`. **No introducir** n
 - **Sombras:** superficies con borde y sin sombra (o `shadow-sm`). Sombra marcada solo para lo que flota.
 - **Tarjetas:** usar listas o tablas con divisores antes que una tarjeta por dato. Métricas en una fila con `gap-px` sobre `bg-slate-200` (ver Equipos/Inventario) o tarjetas compactas en móvil.
 - **Gradientes y decoración:** no. El único fondo con imagen es el sidebar/login.
+- **Fuente:** Geist (variable) vía `next/font/google`, autoalojada en `/_next/static`: sin solicitudes a Google en ejecución y compatible con `font-src 'self'`. Se precarga un woff2 latino de ~29 KB. Respaldo: `ui-sans-serif, system-ui, "Segoe UI", Arial`. El build necesita acceso a Google Fonts para descargarla.
+- **Capas CSS:** todo estilo global de elementos va en `@layer base`. Fuera de capa le gana a las utilidades de Tailwind v4.
 - **Tipografía:** títulos de página `text-2xl/3xl font-bold tracking-tight`; secciones `text-base/lg font-semibold`; cuerpo `text-sm`. Mínimo `text-[11px]` para metadatos.
 - **Objetivos táctiles:** acciones principales `min-h-11` (44 px). Navegación móvil `min-h-12`.
 - **Movimiento:** `animate-pc-modal-in`, `animate-pc-overlay-in`, `animate-pc-popover-in` (≤180 ms). `prefers-reduced-motion` ya está respetado globalmente.
+- **Nomenclatura:** el módulo es **Servicios** (categorías: Mantenimientos, Abonos, Historial). En código, rutas y permisos sigue siendo `tramites`. El "estado" de un servicio no es el "estado operativo" de un equipo.
+- **Relaciones:** usar `equipmentLabel` / `clientLabel` (`lib/relations.js`): "no disponible" cuando hay ID pero la fila no llegó (RLS), "sin asignar" cuando no hay ID.
 - **Texto:** español rioplatense neutro, tuteo ("Revisa", "Inténtalo"). Mensajes de error: qué pasó + qué hacer. Nunca nombrar la tecnología ("Supabase") ante el usuario final.
 
 ## Componentes compartidos

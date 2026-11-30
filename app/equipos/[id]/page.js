@@ -280,6 +280,9 @@ export default function EquipoPage({ params }) {
             </div>
 
             {/* Client Info */}
+            {!equipo.clientes && equipo.cliente_id && (
+              <p className="mb-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">El cliente asignado no está disponible para tu rol.</p>
+            )}
             {equipo.clientes && (
               <div className="bg-white rounded-xl p-4 border border-[#dbe6f4] mb-6">
                 <div className="flex items-center gap-2 mb-3">

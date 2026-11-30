@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import Notice from "@/components/Notice"
 import { formatLocalDate } from "@/lib/dates"
+import { clientLabel, equipmentLabel } from "@/lib/relations"
 import { useModalBehavior } from "@/lib/useModalBehavior"
 
 export default function Tramites() {
@@ -181,14 +182,14 @@ export default function Tramites() {
     setSavingTramite(true)
     let error
     if (editingTramite) {
-      // Actualizar trámite existente
+      // Actualizar servicio existente
       const result = await supabase
         .from("tramites")
         .update(payload)
         .eq("id", editingTramite)
       error = result.error
     } else {
-      // Insertar nuevo trámite
+      // Insertar nuevo servicio
       const result = await supabase
         .from("tramites")
         .insert([payload])
@@ -197,7 +198,7 @@ export default function Tramites() {
 
     setSavingTramite(false)
     if (!error) {
-      setNotice(editingTramite ? "Trámite actualizado." : "Trámite creado.")
+      setNotice(editingTramite ? "Servicio actualizado." : "Servicio creado.")
       setShowModal(false)
       setEditingTramite(null)
       setFormData({
@@ -212,7 +213,7 @@ export default function Tramites() {
       })
       cargarDatos()
     } else {
-      setFormError("No se pudo guardar el trámite. Verifica los datos y tus permisos e inténtalo nuevamente.")
+      setFormError("No se pudo guardar el servicio. Verifica los datos y tus permisos e inténtalo nuevamente.")
     }
   }
 
@@ -281,7 +282,7 @@ export default function Tramites() {
     
     const textos = {
       pendiente: "Pendiente",
-      en_proceso: "En Proceso",
+      en_proceso: "En proceso",
       completado: "Completado",
       cancelado: "Cancelado"
     }
@@ -363,7 +364,7 @@ export default function Tramites() {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-blue-600">Operación técnica</p>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-950">Trámites</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-950">Servicios</h1>
             <p className="mt-1.5 text-sm text-slate-500">Programa, supervisa y documenta mantenimientos y abonos.</p>
           </div>
           <button
@@ -373,7 +374,7 @@ export default function Tramites() {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            Nuevo trámite
+            Nuevo servicio
           </button>
           <Link href="/calendario" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 sm:w-auto">
             <svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M8 3v3m8-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" /></svg>
@@ -436,14 +437,14 @@ export default function Tramites() {
                   <svg className="mx-auto h-9 w-9 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
-                  <h3 className="mt-3 text-base font-semibold text-slate-900">Aún no hay trámites en el historial</h3>
+                  <h3 className="mt-3 text-base font-semibold text-slate-900">Aún no hay servicios en el historial</h3>
                 </div>
               </div>
             ) : (
               <div>
                 <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                   <div className="border-b border-slate-100 px-5 py-4">
-                    <h2 className="text-base font-semibold text-slate-950">Historial de trámites</h2>
+                    <h2 className="text-base font-semibold text-slate-950">Historial de servicios</h2>
                     <p className="mt-1 text-sm text-slate-500">Servicios completados, cancelados y sus actualizaciones.</p>
                   </div>
                   <div className="max-h-[68vh] space-y-2 overflow-y-auto p-3 sm:p-4">
@@ -453,14 +454,14 @@ export default function Tramites() {
                           <div className="flex-1 min-w-0">
                             <div className="flex flex-wrap items-center gap-2 mb-1">
                               <p className="text-sm font-semibold text-slate-900 truncate">
-                                {tramite.equipos ? `${tramite.equipos.marca} ${tramite.equipos.modelo}` : "Equipo no especificado"}
+                                {equipmentLabel(tramite)}
                               </p>
                               {getEstadoBadge(tramite.estado, tramite.id)}
                               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
                                 {tramite.tipo}
                               </span>
                             </div>
-                            {tramite.clientes && <p className="text-xs text-slate-500">{tramite.clientes.nombre}</p>}
+                            <p className="text-xs text-slate-500">{clientLabel(tramite)}</p>
                             <p className="mt-1 text-[11px] text-slate-400">
                               Creado: {new Date(tramite.created_at).toLocaleDateString("es-UY")}{tramite.fecha_programada ? ` · Programado: ${formatLocalDate(tramite.fecha_programada)}` : ""}
                             </p>
@@ -520,13 +521,11 @@ export default function Tramites() {
                           {getEstadoBadge(tramite.estado, tramite.id)}
                         </div>
                         <h3 className="text-base font-semibold text-slate-950 truncate">
-                          {tramite.equipos ? `${tramite.equipos.marca} ${tramite.equipos.modelo}` : 'Equipo no especificado'}
+                          {equipmentLabel(tramite)}
                         </h3>
-                        {tramite.clientes && (
-                          <p className="mt-1 text-xs text-slate-500">
-                            {tramite.clientes.nombre}
-                          </p>
-                        )}
+                        <p className="mt-1 text-xs text-slate-500">
+                          {clientLabel(tramite)}
+                        </p>
                       </div>
                     </div>
 
@@ -580,10 +579,10 @@ export default function Tramites() {
         </>
       )}
 
-      {/* Modal Crear Trámite */}
+      {/* Modal Crear Servicio */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-0 sm:items-center sm:p-4">
-          <div role="dialog" aria-modal="true" aria-label="Trámite" className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6">
+          <div role="dialog" aria-modal="true" aria-label="Servicio" className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold text-slate-950">
                 {editingTramite ? "Editar" : "Nuevo"} {formData.tipo === "abono" ? "abono" : "mantenimiento"}
@@ -603,7 +602,7 @@ export default function Tramites() {
             <form onSubmit={handleSubmit} className="space-y-4">
               {!editingTramite && (
                 <fieldset>
-                  <legend className="mb-1 block text-xs font-medium text-slate-600">Tipo de trámite</legend>
+                  <legend className="mb-1 block text-xs font-medium text-slate-600">Tipo de servicio</legend>
                   <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
                     {[["mantenimiento", "Mantenimiento"], ["abono", "Abono"]].map(([value, label]) => (
                       <button key={value} type="button" aria-pressed={formData.tipo === value} onClick={() => setFormData((current) => ({ ...current, tipo: value }))} className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${formData.tipo === value ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>{label}</button>
@@ -754,7 +753,7 @@ export default function Tramites() {
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 >
                   <option value="pendiente">Pendiente</option>
-                  <option value="en_proceso">En Proceso</option>
+                  <option value="en_proceso">En proceso</option>
                   <option value="completado">Completado</option>
                   <option value="cancelado">Cancelado</option>
                 </select>
@@ -774,7 +773,7 @@ export default function Tramites() {
                   disabled={savingTramite}
                   className="min-h-11 flex-1 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {savingTramite ? "Guardando…" : editingTramite ? "Guardar cambios" : "Crear trámite"}
+                  {savingTramite ? "Guardando…" : editingTramite ? "Guardar cambios" : "Crear servicio"}
                 </button>
               </div>
             </form>

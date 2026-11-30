@@ -2,7 +2,19 @@
 
 Canal técnico entre Claude (frontend) y Codex. Cada pedido indica pasos, archivo y resultado esperado. Claude no modificó `lib/supabase.js`, `lib/useAuthSession.js`, `lib/roleAccess.js`, SQL ni configuración.
 
-Referencia: `docs/engineering/FRONTEND_CONTRACT.md` (rama `feature/codex-stabilization`, aún sin commit al momento de esta revisión).
+Referencia: `docs/engineering/FRONTEND_CONTRACT.md` (PR #1). Estado de integración: `INTEGRATION.md`.
+
+| Pedido | Estado (Sprint 02) |
+| --- | --- |
+| BR-01 autor de movimientos | La propuesta SQL lo resuelve con `auth.uid()`; la UI ya lo muestra. Pendiente: aplicar SQL |
+| BR-02 `CHECK` de `tipo`/`estado` | Abierto |
+| BR-03 `signOut` y `error` del hook | **Cerrado** del lado UI |
+| BR-04 timeout de validación | Parcial: los errores ya publican `error`; un servidor colgado sigue sin límite |
+| BR-05 último servicio | Abierto (opcional) |
+| BR-06 entorno aislado | **Abierto, bloqueante** |
+| BR-07 joins nulos | **Cerrado** del lado UI; verificar con RLS real |
+| BR-08 lint | **Cerrado** (0 errores con 16.4.6) |
+| BR-09 a BR-12 | Nuevos, abajo |
 
 ---
 
@@ -42,8 +54,30 @@ Referencia: `docs/engineering/FRONTEND_CONTRACT.md` (rama `feature/codex-stabili
 
 ## BR-07 · Joins nulos bajo RLS por módulo — integración
 
-- El contrato advierte que cliente/equipo relacionados pueden llegar `null`. Las vistas ya muestran "Sin cliente" / "Equipo no especificado" en listados; falta revisar `clientes/[id]` y `equipos/[id]` una vez aplicada la RLS. Avisar cuando esté en staging.
+- El contrato advierte que cliente/equipo relacionados pueden llegar `null`. Sprint 02: `lib/relations.js` distingue "no disponible" (hay ID, RLS ocultó la fila) de "sin asignar", aplicado en todas las vistas con joins. Falta verificar con RLS real.
 
 ## BR-08 · Errores de lint `react-hooks/set-state-in-effect`
 
-- El contrato lista seis. Con la configuración ESLint de `master`, `npx eslint .` pasa sin errores en esta rama; probablemente la regla llega con la actualización de dependencias de Codex. Se resuelven al integrar ambas ramas (archivos de presentación: los toma Claude).
+- Sprint 02: los seis corregidos en `feature/claude-ui-audit` sin desactivar la regla; 0 errores con eslint-config-next 16.4.6 en la integración.
+
+## BR-09 · Nombre del autor de movimientos para roles sin acceso a `profiles` — P2
+
+- **Contexto:** con la propuesta, `movimientos_repuestos.usuario = auth.uid()` y la RLS de `profiles` solo deja leer el propio perfil (o todos a admin/owner).
+- **Hoy en UI:** "Tú" / "Otro usuario" / texto heredado.
+- **Esperado:** una vista o RPC de solo lectura con `id, full_name` de usuarios activos (sin email ni rol), o una columna con el nombre resuelto al insertar.
+
+## BR-10 · Confirmar `movimientos_repuestos.usuario` en producción — P1 antes de desplegar
+
+- **Archivo:** `app/inventario/page.tsx` ahora selecciona `usuario`. Si la columna no existe en producción, el historial fallará (la pantalla mostraría "Se cargó el stock, pero no el historial de movimientos").
+- **Esperado:** consulta de solo lectura al esquema remoto y confirmación.
+
+## BR-11 · ADR-001: autoasignación de roles por admin/owner — P1
+
+- **UI:** bloquea el cambio del propio rol (`app/admin/page.tsx`).
+- **Propuesta SQL revisada** (`supabase/proposals/stabilization.sql`): `trg_profiles_prevent_role_change` impide que técnico/visor cambien cualquier rol y que un no-admin asigne `admin`. Pero la política `profiles_update_own_or_admin` permite `id = auth.uid()` y el trigger no compara `NEW.id` con `auth.uid()`: **un admin u owner puede cambiar su propio rol vía API** (un owner, a roles distintos de admin).
+- **Reproducción esperada (entorno aislado):** como owner, `update profiles set role = 'tecnico' where id = auth.uid()` → hoy se aceptaría.
+- **Esperado según ADR-001:** rechazar `NEW.role IS DISTINCT FROM OLD.role AND NEW.id = auth.uid()` en el trigger, y una prueba PGlite que lo cubra.
+
+## BR-12 · Retiro de dependencias sin uso — requiere autorización
+
+- Si el propietario aprueba eliminar `DashboardCharts` y `UruguayMap` (ver `UI_AUDIT.md`), quitar `recharts`, `leaflet` y `@types/leaflet` de `package.json`/lockfile. Claude retira los archivos y el CSS; Codex el cambio de dependencias, para no pisar su actualización.
