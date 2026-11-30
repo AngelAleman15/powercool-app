@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
 import Notice from "@/components/Notice"
 import { formatLocalDate } from "@/lib/dates"
+import { equipmentLabel } from "@/lib/relations"
 import { useModalBehavior } from "@/lib/useModalBehavior"
 import Link from "next/link"
 import QRCodeComponent from "@/components/QRCodeComponent"
@@ -958,7 +959,7 @@ export default function Clientes() {
                             </div>
                             {tramite.equipos && (
                               <p className="text-sm text-[#425f86]">
-                                <span className="font-medium">Equipo:</span> {tramite.equipos.marca} {tramite.equipos.modelo}
+                                <span className="font-medium">Equipo:</span> {equipmentLabel(tramite)}
                               </p>
                             )}
                             {tramite.descripcion && (

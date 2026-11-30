@@ -49,14 +49,14 @@ function Icon({ name, className = "" }: { name: keyof typeof iconPaths; classNam
 
 function clientName(service: Service, clients: Client[]) {
   const joined = Array.isArray(service.clientes) ? service.clientes[0] : service.clientes
-  return joined?.nombre || clients.find((client) => String(client.id) === String(service.cliente_id))?.nombre || "Cliente sin asignar"
+  return joined?.nombre || clients.find((client) => String(client.id) === String(service.cliente_id))?.nombre || (service.cliente_id ? "Cliente no disponible" : "Sin cliente asignado")
 }
 
 function equipmentName(service: Service, equipment: Equipment[]) {
   const joined = Array.isArray(service.equipos) ? service.equipos[0] : service.equipos
   if (joined?.marca || joined?.modelo) return `${joined.marca || "Equipo"} ${joined.modelo || ""}`.trim()
   const found = equipment.find((item) => String(item.id) === String(service.equipo_id))
-  return found ? `${found.marca || "Equipo"} ${found.modelo || ""}`.trim() : "Equipo sin identificar"
+  return found ? `${found.marca || "Equipo"} ${found.modelo || ""}`.trim() : service.equipo_id ? "Equipo no disponible" : "Sin equipo asignado"
 }
 
 function relativeDate(value?: string) {

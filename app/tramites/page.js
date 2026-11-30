@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import Notice from "@/components/Notice"
 import { formatLocalDate } from "@/lib/dates"
+import { clientLabel, equipmentLabel } from "@/lib/relations"
 import { useModalBehavior } from "@/lib/useModalBehavior"
 
 export default function Tramites() {
@@ -453,14 +454,14 @@ export default function Tramites() {
                           <div className="flex-1 min-w-0">
                             <div className="flex flex-wrap items-center gap-2 mb-1">
                               <p className="text-sm font-semibold text-slate-900 truncate">
-                                {tramite.equipos ? `${tramite.equipos.marca} ${tramite.equipos.modelo}` : "Equipo no especificado"}
+                                {equipmentLabel(tramite)}
                               </p>
                               {getEstadoBadge(tramite.estado, tramite.id)}
                               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
                                 {tramite.tipo}
                               </span>
                             </div>
-                            {tramite.clientes && <p className="text-xs text-slate-500">{tramite.clientes.nombre}</p>}
+                            <p className="text-xs text-slate-500">{clientLabel(tramite)}</p>
                             <p className="mt-1 text-[11px] text-slate-400">
                               Creado: {new Date(tramite.created_at).toLocaleDateString("es-UY")}{tramite.fecha_programada ? ` · Programado: ${formatLocalDate(tramite.fecha_programada)}` : ""}
                             </p>
@@ -520,13 +521,11 @@ export default function Tramites() {
                           {getEstadoBadge(tramite.estado, tramite.id)}
                         </div>
                         <h3 className="text-base font-semibold text-slate-950 truncate">
-                          {tramite.equipos ? `${tramite.equipos.marca} ${tramite.equipos.modelo}` : 'Equipo no especificado'}
+                          {equipmentLabel(tramite)}
                         </h3>
-                        {tramite.clientes && (
-                          <p className="mt-1 text-xs text-slate-500">
-                            {tramite.clientes.nombre}
-                          </p>
-                        )}
+                        <p className="mt-1 text-xs text-slate-500">
+                          {clientLabel(tramite)}
+                        </p>
                       </div>
                     </div>
 

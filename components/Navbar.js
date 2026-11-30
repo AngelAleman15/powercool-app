@@ -64,7 +64,8 @@ export default function Navbar() {
     router.replace("/auth")
   }
   // Solo se ocultan accesos visuales; la validación real sigue en AuthGate y en Supabase (RLS).
-  const canSee = (href) => loading || canAccessPath(href, role, permissions)
+  // Permisos cerrados mientras se valida la sesión o si la validación falla (contrato Codex).
+  const canSee = (href) => !loading && !!user && canAccessPath(href, role, permissions)
   const navItems = [
     { href: "/", label: "Panel", icon: "panel" },
     { href: "/clientes", label: "Clientes", icon: "clientes" },

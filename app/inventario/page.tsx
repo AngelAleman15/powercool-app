@@ -3,9 +3,22 @@
 import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import Notice from "@/components/Notice"
+import { useAuthSession } from "@/lib/useAuthSession"
 
 type Part = { id: string; nombre: string; codigo: string | null; categoria: string | null; stock_actual: number; stock_minimo: number; unidad: string | null }
-type Movement = { id: string; repuesto_id: string; tipo: "ingreso" | "salida" | "ajuste"; cantidad: number; motivo: string | null; fecha_movimiento: string | null; created_at: string | null }
+type Movement = { id: string; repuesto_id: string; tipo: "ingreso" | "salida" | "ajuste"; cantidad: number; motivo: string | null; usuario: string | null; fecha_movimiento: string | null; created_at: string | null }
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// Con la propuesta SQL de Codex, `usuario` guarda auth.uid(). Los registros
+// anteriores guardan texto libre ("Operador"). Solo el propio usuario puede
+// resolverse a nombre sin leer profiles ajenos.
+function movementAuthor(usuario: string | null, currentUserId: string | undefined) {
+  if (!usuario) return null
+  if (currentUserId && usuario === currentUserId) return "Tú"
+  if (UUID_PATTERN.test(usuario)) return "Otro usuario"
+  return usuario
+}
 type PartForm = { nombre: string; codigo: string; categoria: string; stockActual: string; stockMinimo: string; unidad: string }
 
 const emptyPartForm: PartForm = { nombre: "", codigo: "", categoria: "", stockActual: "0", stockMinimo: "1", unidad: "unidades" }
@@ -27,12 +40,13 @@ export default function InventarioPage() {
   const [savingPart, setSavingPart] = useState(false)
   const [showPartForm, setShowPartForm] = useState(false)
   const [notice, setNotice] = useState("")
+  const { user, displayName } = useAuthSession()
 
   const loadInventory = useCallback(async () => {
     setLoading(true)
     const [partsResult, movementsResult] = await Promise.all([
       supabase.from("repuestos").select("id, nombre, codigo, categoria, stock_actual, stock_minimo, unidad").eq("activo", true).order("nombre"),
-      supabase.from("movimientos_repuestos").select("id, repuesto_id, tipo, cantidad, motivo, fecha_movimiento, created_at").order("created_at", { ascending: false }).limit(12),
+      supabase.from("movimientos_repuestos").select("id, repuesto_id, tipo, cantidad, motivo, usuario, fecha_movimiento, created_at").order("created_at", { ascending: false }).limit(12),
     ])
     if (partsResult.error) {
       setError("No se pudo cargar el inventario. Intenta actualizar nuevamente.")
@@ -81,7 +95,8 @@ export default function InventarioPage() {
       p_referencia_id: null,
       p_equipo_id: null,
       p_cliente_id: null,
-      p_usuario: "Operador",
+      // Compatibilidad: la propuesta SQL ignora este valor y registra auth.uid().
+      p_usuario: displayName || user?.email || null,
     })
     rpcError = rpcResultError
     } catch {
@@ -146,7 +161,7 @@ export default function InventarioPage() {
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4"><div><h2 className="font-semibold">Stock de repuestos</h2><p className="mt-1 text-sm text-slate-500">Existencias sincronizadas con Supabase.</p></div><select aria-label="Filtrar stock" value={filter} onChange={(event) => setFilter(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"><option value="todos">Todo el stock</option><option value="bajo">Stock bajo</option><option value="disponible">Disponible</option></select></div>
       {loading ? <p className="py-16 text-center text-sm text-slate-500">Cargando inventario…</p> : visibleParts.length === 0 ? <div className="px-6 py-16 text-center text-sm text-slate-500"><p>No hay repuestos para este filtro.</p>{parts.length === 0 && <button type="button" onClick={() => setShowPartForm(true)} className="mt-4 font-semibold text-blue-700 hover:text-blue-800">Crear el primer repuesto</button>}</div> : <div className="divide-y divide-slate-100">{visibleParts.map((part) => { const critical = isLowStock(part); return <article key={part.id} className="flex items-center gap-4 p-5"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700"><PartIcon /></span><div className="min-w-0 flex-1"><p className="truncate font-semibold">{part.nombre}</p><p className="mt-1 text-xs text-slate-500">{part.codigo || "Sin código"} · {part.categoria || "Sin categoría"}</p></div><div className="text-right"><p className="font-semibold text-slate-800">{part.stock_actual} <span className="text-xs font-medium text-slate-500">{part.unidad || "u."}</span></p><p className="mt-1 text-xs text-slate-400">Mínimo: {part.stock_minimo}</p></div><span className={`hidden rounded-full px-2.5 py-1 text-xs font-bold sm:block ${critical ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>{critical ? "Reponer" : "Disponible"}</span></article> })}</div>}</section>
       <aside className="space-y-6"><section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Registrar movimiento</h2><p className="mt-1 text-sm text-slate-500">Actualiza el stock de forma trazable.</p><form onSubmit={registerMovement} className="mt-5 space-y-3"><Field label="Repuesto"><select value={form.repuestoId} onChange={(event) => setForm({ ...form, repuestoId: event.target.value })} className={inputClass}><option value="">Seleccionar repuesto</option>{parts.map((part) => <option key={part.id} value={part.id}>{part.nombre}</option>)}</select></Field><div className="grid grid-cols-2 gap-3"><Field label="Tipo"><select value={form.tipo} onChange={(event) => setForm({ ...form, tipo: event.target.value })} className={inputClass}><option value="ingreso">Ingreso</option><option value="salida">Salida</option><option value="ajuste">Ajuste</option></select></Field><Field label="Cantidad"><input min="1" step="1" inputMode="numeric" type="number" value={form.cantidad} onChange={(event) => setForm({ ...form, cantidad: event.target.value })} className={inputClass} /></Field></div><Field label="Motivo"><input value={form.motivo} onChange={(event) => setForm({ ...form, motivo: event.target.value })} placeholder="Compra, ajuste o consumo" className={inputClass} /></Field><button disabled={saving || !parts.length} className="min-h-11 w-full rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">{saving ? "Guardando…" : "Registrar movimiento"}</button></form></section>
-      <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Últimos movimientos</h2><div className="mt-4 space-y-3">{movements.length === 0 ? <p className="text-sm text-slate-500">Aún no hay movimientos.</p> : movements.map((movement) => <div key={movement.id} className="flex gap-3"><span className={`mt-1.5 h-2.5 w-2.5 rounded-full ${movement.tipo === "salida" ? "bg-rose-500" : movement.tipo === "ingreso" ? "bg-emerald-500" : "bg-amber-500"}`} /><div className="min-w-0"><p className="truncate text-sm font-semibold">{partById.get(movement.repuesto_id)?.nombre || "Repuesto"}</p><p className="mt-0.5 text-xs text-slate-500"><span className="capitalize">{movement.tipo}</span> · {movement.cantidad} · {movement.motivo || "Sin detalle"}</p>{(movement.fecha_movimiento || movement.created_at) && <p className="mt-0.5 text-[11px] text-slate-400">{new Date(movement.fecha_movimiento || movement.created_at || "").toLocaleString("es-UY", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>}</div></div>)}</div></section></aside>
+      <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Últimos movimientos</h2><div className="mt-4 space-y-3">{movements.length === 0 ? <p className="text-sm text-slate-500">Aún no hay movimientos.</p> : movements.map((movement) => <div key={movement.id} className="flex gap-3"><span className={`mt-1.5 h-2.5 w-2.5 rounded-full ${movement.tipo === "salida" ? "bg-rose-500" : movement.tipo === "ingreso" ? "bg-emerald-500" : "bg-amber-500"}`} /><div className="min-w-0"><p className="truncate text-sm font-semibold">{partById.get(movement.repuesto_id)?.nombre || "Repuesto"}</p><p className="mt-0.5 text-xs text-slate-500"><span className="capitalize">{movement.tipo}</span> · {movement.cantidad} · {movement.motivo || "Sin detalle"}</p><p className="mt-0.5 text-[11px] text-slate-400">{[(movement.fecha_movimiento || movement.created_at) ? new Date(movement.fecha_movimiento || movement.created_at || "").toLocaleString("es-UY", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null, movementAuthor(movement.usuario, user?.id)].filter(Boolean).join(" · ")}</p></div></div>)}</div></section></aside>
     </div>
   </div>
 }
