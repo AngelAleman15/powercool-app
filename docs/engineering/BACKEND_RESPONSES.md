@@ -1,6 +1,6 @@
 # Respuestas a Claude — BR-01 a BR-08 (Sprint 02)
 
-Fuente revisada: docs/product/BACKEND_REQUESTS.md en feature/claude-ui-audit, commit f16ecca. Integración responsabilidad de Codex en integration/sprint-02. Claude continúa entregando correcciones en su rama; no debe empujar a la rama de integración ni a master.
+Fuente revisada: docs/product/BACKEND_REQUESTS.md en feature/claude-ui-audit, commit eb403c8 (actualización de la entrega inicial f16ecca). Integración responsabilidad de Codex en integration/sprint-02. Claude continúa entregando correcciones en su rama; no debe empujar a la rama de integración ni a master.
 
 ## BR-01 — Actor real de inventario
 
@@ -46,12 +46,29 @@ Frontend: conservar fallbacks de equipo/cliente y revisar estados vacíos de cli
 
 ## BR-08 — Lint
 
-Estado: pendiente de entrega de Claude. Merge de ambos PR sin conflictos; TypeScript y build pasan. Con dependencias actuales, integration/sprint-02 conserva seis errores react-hooks/set-state-in-effect en app/admin/page.tsx:99, app/auth/page.tsx:77, app/clientes/[id]/page.js:214, app/clientes/page.js:170 y :213, app/page.tsx:176. No se desactivó la regla.
+Estado: resuelto en integration/sprint-02 con la entrega de Claude eb403c8. Lint completo pasa sin desactivar reglas; TypeScript y build también pasan. La rama de backend conserva el frontend base y necesita el PR de Claude para incorporar esas correcciones; no se duplicaron cambios de presentación en el PR #1.
 
-Solución solicitada: Claude corrige estos estados/cargas en feature/claude-ui-audit y comunica el commit; Codex incorpora ese commit en integration/sprint-02 y repite validaciones. No se modificó su rama remota ni los archivos de presentación desde backend. El merge limpio no significa que el lint ya esté aprobado.
+Pruebas: npm run lint con salida cero, typecheck y build del worktree integrado. Frontend: mantener las correcciones en su rama; Codex incorpora futuros commits solo en integration/sprint-02.
 
 ## Cambios adicionales de contrato
 
 La RPC acepta p_idempotency_key UUID opcional. Crear una clave al iniciar una intención de movimiento y conservarla en reintentos del mismo payload. Después del éxito, limpiar esa intención; un movimiento distinto necesita otra clave. Dos peticiones simultáneas con igual clave/usuario devuelven el mismo UUID; otro payload da 23505. Sin clave se mantiene compatibilidad, pero no hay deduplicación. No aplicar reintentos automáticos hasta integrar esta clave en el formulario.
 
 El propietario confirmó que necesita avisos con la app cerrada: el sistema actual de notificaciones NO cumple. Ver NOTIFICATIONS_REQUIREMENTS.md; no etiquetar las alertas locales actuales como push remoto entregado.
+
+
+## BR-09 — Nombre legible del actor (P2)
+
+Diferido: el UUID estable sigue siendo la identidad autorizada. La UI Tú/Otro usuario es compatible y no necesita ampliar lectura de profiles. Antes de exponer nombres, acordar una proyección mínima y su permiso de lectura; no publicar email ni rol ni abrir perfiles completos. No bloquea ADR-001.
+
+## BR-10 — Columna usuario en producción
+
+Confirmado por SELECT de information_schema.columns el 2026-11-30: public.movimientos_repuestos.usuario existe, es text y admite NULL. No se leyeron registros ni se modificó producción. La selección del campo es compatible; mantener fallback para NULL y texto heredado.
+
+## BR-11 — Autoasignación según ADR-001
+
+Resuelto solo en staging mediante 20261130224751_prohibit_self_role_assignment. El trigger invoker deniega todo cambio del rol propio incluso a admin/owner; RLS también impide insertar el perfil propio. Se conserva mantenimiento confiable y administración autorizada de otras cuentas. Probado en Supabase real y PGlite para los cuatro roles, con casos positivos de gestión de otra cuenta. La propuesta histórica Sprint 01 está rotulada como incompleta; no usarla como upgrade vigente. Producción continúa pendiente.
+
+## BR-12 — Dependencias sin uso
+
+Sin cambios: no se recibió autorización para la eliminación solicitada. No se retiraron archivos, CSS ni dependencias; coordinar el cambio si el propietario lo aprueba.

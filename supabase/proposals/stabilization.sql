@@ -1,3 +1,5 @@
+-- HISTÓRICO SPRINT 01: no es el upgrade vigente ni incorpora por sí solo ADR-001.
+-- Usar la cadena revisada en supabase/migrations; nunca ejecutar esta propuesta en producción.
 -- PROPUESTA LOCAL. No ejecutar en producción sin aprobación y validación en staging.
 -- Parte del esquema remoto auditado; transaccional y sin eliminación de datos.
 BEGIN;
