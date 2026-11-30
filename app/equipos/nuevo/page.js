@@ -5,6 +5,9 @@ import { supabase } from "@/lib/supabase"
 import { useRouter } from "next/navigation"
 import Notice from "@/components/Notice"
 import { useModalBehavior } from "@/lib/useModalBehavior"
+import { useAuthSession } from "@/lib/useAuthSession"
+import { canWriteModule } from "@/lib/writeAccess"
+import { describeBackendError } from "@/lib/backendErrors"
 
 const inputClass = "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
 
@@ -13,6 +16,9 @@ function Field({ label, children }) {
 }
 
 export default function NuevoEquipo() {
+  const { role: accessRole, permissions: accessPermissions } = useAuthSession()
+  const { loading: accessLoading } = useAuthSession()
+  const canWrite = canWriteModule(accessRole, accessPermissions, "equipos")
   const router = useRouter()
   const [clientes, setClientes] = useState([])
   const [showClienteModal, setShowClienteModal] = useState(false)
@@ -49,7 +55,7 @@ export default function NuevoEquipo() {
     const { data, error: insertError } = await supabase.from("clientes").insert([nuevoCliente]).select().single()
     setSavingCliente(false)
     if (insertError || !data) {
-      setClienteError("No se pudo crear el cliente. Revisa los datos o tus permisos.")
+      setClienteError(describeBackendError(insertError, { fallback: "No se pudo crear el cliente." }).message)
       return
     }
     if (data) {
@@ -69,9 +75,11 @@ export default function NuevoEquipo() {
       router.push(`/equipos/${data.id}`)
       return
     }
-    setError("No se pudo guardar el equipo. Revisa los datos o tus permisos e inténtalo nuevamente.")
+    setError(describeBackendError(insertError, { validation: "Revisa los datos del equipo: marca, modelo y cliente son obligatorios." }).message)
     setSaving(false)
   }
+
+  if (!accessLoading && !canWrite) return <div className="mx-auto max-w-3xl px-5 py-10"><Notice tone="info" action={<button type="button" onClick={() => router.push("/equipos")} className="font-semibold underline-offset-4 hover:underline">Volver a equipos</button>}>Tu rol puede consultar equipos, pero no registrarlos.</Notice></div>
 
   return <div className="mx-auto max-w-3xl px-5 py-7 text-slate-900 sm:px-8 lg:py-10">
     <header className="mb-7 flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">

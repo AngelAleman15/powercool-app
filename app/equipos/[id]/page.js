@@ -9,8 +9,12 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useModalBehavior } from "@/lib/useModalBehavior"
 import LoadErrorState from "@/components/LoadErrorState"
+import { useAuthSession } from "@/lib/useAuthSession"
+import { canWriteModule } from "@/lib/writeAccess"
 
 export default function EquipoPage({ params }) {
+  const { role: accessRole, permissions: accessPermissions } = useAuthSession()
+  const canWrite = canWriteModule(accessRole, accessPermissions, "tramites")
 
   const [equipo, setEquipo] = useState(null)
   const [historial, setHistorial] = useState([])
@@ -228,7 +232,7 @@ export default function EquipoPage({ params }) {
                     </span>
                   </div>
                   <div className="flex w-full flex-wrap gap-2 md:w-auto md:justify-end">
-                    <Link href={`/tramites?equipoId=${encodeURIComponent(equipo.id)}&clienteId=${encodeURIComponent(equipo.cliente_id || "")}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700 sm:flex-none">
+                    <Link hidden={!canWrite} href={`/tramites?equipoId=${encodeURIComponent(equipo.id)}&clienteId=${encodeURIComponent(equipo.cliente_id || "")}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700 sm:flex-none">
                       <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
                       Registrar servicio
                     </Link>

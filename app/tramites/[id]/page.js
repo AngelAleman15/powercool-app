@@ -5,6 +5,9 @@ import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
 import LoadErrorState from "@/components/LoadErrorState"
+import { useAuthSession } from "@/lib/useAuthSession"
+import { canWriteModule } from "@/lib/writeAccess"
+import { describeBackendError } from "@/lib/backendErrors"
 import { clientLabel, equipmentLabel } from "@/lib/relations"
 
 const statusStyles = {
@@ -25,6 +28,8 @@ function localDate(value) {
 
 export default function TramiteDetalle() {
   const { id } = useParams()
+  const { role: accessRole, permissions: accessPermissions } = useAuthSession()
+  const canWrite = canWriteModule(accessRole, accessPermissions, "tramites")
   const router = useRouter()
   const [tramite, setTramite] = useState(null)
   const [form, setForm] = useState(null)
@@ -89,7 +94,7 @@ export default function TramiteDetalle() {
     event.preventDefault(); setSaving(true); setError("")
     const payload = { ...form, monto: form.monto === "" ? null : Number(form.monto), fecha_programada: form.fecha_programada || null }
     const { data, error: updateError } = await supabase.from("tramites").update(payload).eq("id", id).select("*").single()
-    if (updateError) setError("No se pudieron guardar los cambios. Verifica tus permisos e intenta nuevamente.")
+    if (updateError) setError(describeBackendError(updateError, { validation: "Revisa los datos: el monto no puede ser negativo y el estado y la moneda son obligatorios." }).message)
     if (data) { setTramite((previous) => ({ ...previous, ...data })); closeEditor() }
     setSaving(false)
   }
@@ -108,7 +113,7 @@ export default function TramiteDetalle() {
         <Link href="/tramites" aria-label="Volver a servicios" className="mt-1 grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-700"><svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="m15 18-6-6 6-6" /></svg></Link>
         <div><p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-blue-600">{isMaintenance ? "Mantenimiento" : "Abono"}</p><h1 className="text-3xl font-bold tracking-tight text-slate-950">Detalle del servicio</h1><p className="mt-1.5 text-sm text-slate-500">Gestiona su programación, importe y estado.</p></div>
       </div>
-      <button ref={editButtonRef} type="button" onClick={() => { setError(""); setEditing(true) }} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 sm:w-auto">Editar servicio</button>
+      <button ref={editButtonRef} type="button" hidden={!canWrite} onClick={() => { setError(""); setEditing(true) }} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 sm:w-auto">Editar servicio</button>
     </div>
     {error && <p role="alert" className="mb-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
     <section className="mb-6 grid gap-3 sm:grid-cols-3">

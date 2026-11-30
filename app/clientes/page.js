@@ -4,6 +4,9 @@ import { useCallback, useRef, useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
 import Notice from "@/components/Notice"
+import { useAuthSession } from "@/lib/useAuthSession"
+import { canWriteModule } from "@/lib/writeAccess"
+import { describeBackendError } from "@/lib/backendErrors"
 import { formatLocalDate } from "@/lib/dates"
 import { equipmentLabel } from "@/lib/relations"
 import { useModalBehavior } from "@/lib/useModalBehavior"
@@ -76,6 +79,8 @@ function normalizeHeader(header) {
 export default function Clientes() {
   const router = useRouter()
   const fileInputRef = useRef(null)
+  const { role: accessRole, permissions: accessPermissions } = useAuthSession()
+  const canWrite = canWriteModule(accessRole, accessPermissions, "clientes")
   const [clientes, setClientes] = useState([])
   const [equiposByCliente, setEquiposByCliente] = useState({})
   const [search, setSearch] = useState("")
@@ -270,7 +275,7 @@ export default function Clientes() {
 
       const { error } = await supabase.from("clientes").insert(payload)
       if (error) {
-        setBulkMessage(`No se pudo importar: ${error.message}`)
+        setBulkMessage(`No se pudo importar: ${describeBackendError(error, { validation: "Revisa las columnas y valores del CSV." }).message}`)
         return
       }
 
@@ -317,7 +322,7 @@ export default function Clientes() {
       setBulkMessage(editingId ? "Cliente actualizado." : "Cliente creado.")
       cargarClientes()
     } else {
-      setFormError("No se pudo guardar el cliente. Revisa los datos o tus permisos e inténtalo nuevamente.")
+      setFormError(describeBackendError(error, { validation: "Revisa los datos del cliente." }).message)
     }
     setSaving(false)
   }
@@ -430,7 +435,7 @@ export default function Clientes() {
             <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Exportar CSV
           </button>
-          <button type="button" onClick={() => { setFormError(""); setShowModal(true) }} className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
+          <button type="button" hidden={!canWrite} onClick={() => { setFormError(""); setShowModal(true) }} className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
             <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>
             Nuevo cliente
           </button>
@@ -472,7 +477,7 @@ export default function Clientes() {
         </div>
           <select aria-label="Filtrar por estado" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setCurrentPage(1) }} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-blue-500"><option value="todo">Estado: Todos</option><option value="activos">Estado: Activos</option><option value="inactivos">Estado: Inactivos</option><option value="suspendidos">Estado: Suspendidos</option></select>
           <select aria-label="Filtrar por ciudad" value={cityFilter} onChange={(event) => { setCityFilter(event.target.value); setCurrentPage(1) }} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-blue-500"><option value="todas">Ciudad: Todas</option>{cityOptions.map((city) => <option key={city} value={city.toLowerCase()}>{city}</option>)}</select>
-          <button type="button" onClick={handleImportClick} disabled={importing} className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60">{importing ? "Importando..." : "Importar CSV"}</button>
+          <button type="button" hidden={!canWrite} onClick={handleImportClick} disabled={importing} className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60">{importing ? "Importando..." : "Importar CSV"}</button>
         </div>
 
         {loadError && <Notice tone="error" className="mx-5 mt-4" action={<button type="button" onClick={() => void cargarClientes()} className="font-semibold underline-offset-4 hover:underline">Reintentar</button>}>{loadError}</Notice>}
@@ -522,6 +527,8 @@ export default function Clientes() {
                         Ver detalles
                       </Link>
                       <button
+                        type="button"
+                        hidden={!canWrite}
                         onClick={(e) => {
                           e.stopPropagation()
                           handleEdit(cliente)
@@ -580,7 +587,7 @@ export default function Clientes() {
                       <td className="px-4 py-4 text-center font-semibold text-slate-700">{equiposCount}</td>
                       <td className="relative px-5 py-4 text-right">
                         <button onClick={(event) => { event.stopPropagation(); setActionMenuId(actionMenuId === cliente.id ? null : cliente.id) }} className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800" aria-label={`Acciones para ${cliente.nombre}`}>•••</button>
-                        {actionMenuId === cliente.id && <div onClick={(event) => event.stopPropagation()} className="absolute right-5 top-12 z-10 w-44 rounded-xl border border-slate-200 bg-white p-1 text-left shadow-lg"><Link href={`/clientes/${cliente.id}`} className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">Ver cliente</Link><button onClick={() => { setActionMenuId(null); handleEdit(cliente) }} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">Editar</button><button onClick={() => { setActionMenuId(null); handleVerInstalaciones(cliente.id) }} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">Ver equipos</button><button onClick={() => { setActionMenuId(null); handleVerMantenimientos(cliente.id) }} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">Historial de servicios</button></div>}
+                        {actionMenuId === cliente.id && <div onClick={(event) => event.stopPropagation()} className="absolute right-5 top-12 z-10 w-44 rounded-xl border border-slate-200 bg-white p-1 text-left shadow-lg"><Link href={`/clientes/${cliente.id}`} className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">Ver cliente</Link><button type="button" hidden={!canWrite} onClick={() => { setActionMenuId(null); handleEdit(cliente) }} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">Editar</button><button onClick={() => { setActionMenuId(null); handleVerInstalaciones(cliente.id) }} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">Ver equipos</button><button onClick={() => { setActionMenuId(null); handleVerMantenimientos(cliente.id) }} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">Historial de servicios</button></div>}
                       </td>
                     </tr>
                   )
