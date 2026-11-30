@@ -10,7 +10,10 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "test:db": "node --test tests/database.test.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "staging:seed": "node scripts/staging/seed.mjs",
+    "test:staging": "node --test --test-concurrency=1 tests/staging/*.test.mjs",
+    "test:staging:browser": "playwright test --config playwright.staging.config.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
@@ -36,7 +39,9 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "pg": "8.16.3",
     "sharp": "0.35.6",
+    "supabase": "3.4.0",
     "tailwindcss": "^4",
     "typescript": "^5"
   },

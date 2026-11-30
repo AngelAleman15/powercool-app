@@ -1,0 +1,21 @@
+{
+  "source": "Read-only export of supabase_migrations.schema_migrations",
+  "migrations": [
+    {
+      "file": "20260806175950_repair_dashboard_schema_drift.sql",
+      "sha256": "5b1656580f146bf4c62ba6de51b6fad29402c92934e02cd76e3f8cd9734ebb51"
+    },
+    {
+      "file": "20260806180148_secure_role_permissions_grants.sql",
+      "sha256": "ef9ad001babd05897d8d33d2fe421b8df83da594e68e29a62151e92fdfeea9e7"
+    },
+    {
+      "file": "20260808230250_add_client_management_fields.sql",
+      "sha256": "94b45e9e861938603db71d3e5ca34ccfe2b3202355709fcf8d7abd58fb9ec81e"
+    },
+    {
+      "file": "20260812154906_secure_production_data_access.sql",
+      "sha256": "3d86c1b1c6c0c8c4adec69fe7130c0ec7f60a2e627e1bf0978cf5b205b70f78b"
+    }
+  ]
+}
