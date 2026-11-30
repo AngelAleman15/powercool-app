@@ -69,7 +69,7 @@ export default function Navbar() {
     { href: "/", label: "Panel", icon: "panel" },
     { href: "/clientes", label: "Clientes", icon: "clientes" },
     { href: "/equipos", label: "Equipos", icon: "equipos" },
-    { href: "/tramites", label: "Mantenimientos", icon: "tramites" },
+    { href: "/tramites", label: "Servicios", icon: "tramites" },
     { href: "/inventario", label: "Inventario", icon: "inventario" },
     { href: "/configuracion", label: "Configuración", icon: "admin" },
   ].filter((item) => canSee(item.href))

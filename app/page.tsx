@@ -70,7 +70,7 @@ function relativeDate(value?: string) {
   return `Hace ${Math.floor(days / 7)} semanas`
 }
 
-// Estados de trámites (servicios), no del equipo: no deben mostrarse como "Operativo" o "Fuera de servicio".
+// Estados de servicios (tabla tramites), no del equipo: no deben mostrarse como "Operativo" o "Fuera de servicio".
 function statusMeta(status?: string) {
   if (status === "completado") return { label: "Completado", dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-700" }
   if (status === "en_proceso") return { label: "En proceso", dot: "bg-blue-500", chip: "bg-blue-50 text-blue-700" }

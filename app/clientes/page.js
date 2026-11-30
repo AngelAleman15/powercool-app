@@ -413,7 +413,7 @@ export default function Clientes() {
 
       setTramitesDetalle(data || [])
     } catch (error) {
-      console.error("Error cargando trámites:", error)
+      console.error("Error cargando servicios:", error)
     }
   }
 
@@ -993,7 +993,7 @@ export default function Clientes() {
                                 href={`/tramites/${tramite.id}`}
                                 className="inline-block mt-2 text-xs text-[#1f6bc1] hover:text-[#19599f] font-semibold"
                               >
-                                Ver detalle del trámite →
+                                Ver detalle del servicio →
                               </Link>
                             )}
                           </div>

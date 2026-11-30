@@ -35,7 +35,7 @@ const MODULES: Array<{ key: ModuleKey; label: string; description: string }> = [
   { key: "dashboard", label: "Panel", description: "Inicio y resumen" },
   { key: "clientes", label: "Clientes", description: "Listado y detalle" },
   { key: "equipos", label: "Equipos", description: "Inventario y detalle" },
-  { key: "tramites", label: "Trámites", description: "Mantenimientos y abonos" },
+  { key: "tramites", label: "Servicios", description: "Mantenimientos y abonos" },
   { key: "repuestos", label: "Repuestos", description: "Stock y movimientos" },
   { key: "admin", label: "Administración", description: "Usuarios y permisos" },
 ]
@@ -54,7 +54,7 @@ function buildPermissionMap(rows: PermissionRow[], role: RoleKey) {
 }
 
 export default function AdminPage() {
-  const { role: currentRole, loading: authLoading } = useAuthSession()
+  const { role: currentRole, loading: authLoading, user } = useAuthSession()
   const [profiles, setProfiles] = useState<ProfileRow[]>([])
   const [permissionsRows, setPermissionsRows] = useState<PermissionRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -113,7 +113,7 @@ export default function AdminPage() {
 
   const updateRole = useCallback(
     async (profileId: string, nextRole: RoleKey) => {
-      if (!canManageRoles) return
+      if (!canManageRoles || profileId === user?.id) return
       if (nextRole === "admin" && !canEditAdminRole) {
         setError("Solo un admin puede asignar el rol admin.")
         return
@@ -142,7 +142,7 @@ export default function AdminPage() {
         setSavingId(null)
       }
     },
-    [canEditAdminRole, canManageRoles, loadAdminData]
+    [canEditAdminRole, canManageRoles, loadAdminData, user?.id]
   )
 
   const updatePermission = useCallback(
@@ -268,7 +268,7 @@ export default function AdminPage() {
             <section aria-labelledby="users-title" className="overflow-hidden rounded-xl border border-slate-200 bg-white">
               <div className="border-b border-slate-200 px-5 py-4">
                 <h2 id="users-title" className="text-base font-semibold text-slate-950">Usuarios</h2>
-                <p className="mt-1 text-sm text-slate-500">{profiles.length === 1 ? "1 usuario registrado." : `${profiles.length} usuarios registrados.`} Las cuentas nuevas las crea un administrador en Supabase.</p>
+                <p className="mt-1 text-sm text-slate-500">{profiles.length === 1 ? "1 usuario registrado." : `${profiles.length} usuarios registrados.`} No hay registro público: las cuentas nuevas las crea un administrador.</p>
               </div>
               {profiles.length === 0 ? (
                 <p className="px-5 py-12 text-center text-sm text-slate-500">No hay usuarios para mostrar.</p>
@@ -276,11 +276,13 @@ export default function AdminPage() {
                 <ul className="divide-y divide-slate-100">
                   {profiles.map((profile) => {
                     const selectId = `role-${profile.id}`
-                    const locked = !canManageRoles || (currentRole === "owner" && profile.role === "admin")
+                    // ADR-001: nadie puede cambiar su propio rol desde la interfaz (la regla efectiva vive en RLS).
+                    const isSelf = profile.id === user?.id
+                    const locked = isSelf || !canManageRoles || (currentRole === "owner" && profile.role === "admin")
                     return (
                       <li key={profile.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-slate-900">{profile.full_name || "Sin nombre"}</p>
+                          <p className="truncate font-semibold text-slate-900">{profile.full_name || "Sin nombre"}{isSelf && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">Tú</span>}</p>
                           <p className="mt-0.5 break-all text-sm text-slate-500">{profile.email || "Sin email"}</p>
                         </div>
                         <div className="flex items-center gap-3 sm:w-56">
@@ -290,6 +292,7 @@ export default function AdminPage() {
                             value={profile.role}
                             onChange={(event) => updateRole(profile.id, event.target.value as RoleKey)}
                             disabled={locked || savingId === profile.id}
+                            title={isSelf ? "No puedes cambiar tu propio rol" : undefined}
                             className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 disabled:opacity-60"
                           >
                             {ROLE_OPTIONS.filter((option) => canEditAdminRole || option.value !== "admin" || profile.role === "admin").map((option) => (
