@@ -136,8 +136,6 @@ export default function Home() {
   const { displayName, permissions, loading: authLoading } = useAuthSession()
 
   const loadDashboard = useCallback(async () => {
-    setLoading(true)
-    setError("")
     try {
       const empty = { data: [], error: null }
       const canEquipos = permissions?.equipos !== false
@@ -157,6 +155,7 @@ export default function Home() {
       const realServices = (servicesRes.data || []) as Service[]
       const realParts = (partsRes.data || []) as Part[]
       const components = realParts.filter(hasLowStock).length
+      setError("")
       setEquipment(realEquipment)
       setClients(realClients)
       setServices(realServices)
@@ -173,7 +172,13 @@ export default function Home() {
     } finally { setLoading(false); setHasLoaded(true) }
   }, [permissions])
 
-  useEffect(() => { if (!authLoading) loadDashboard() }, [authLoading, loadDashboard])
+  useEffect(() => { if (!authLoading) void loadDashboard() }, [authLoading, loadDashboard])
+
+  const reloadDashboard = () => {
+    setLoading(true)
+    setError("")
+    void loadDashboard()
+  }
 
   useEffect(() => {
     if (pathname !== "/") return
@@ -220,7 +225,7 @@ export default function Home() {
 
       {notificationsOpen && <section aria-label="Alertas operativas" className="mb-7 rounded-xl border border-slate-200 bg-white p-5"><div className="mb-4 flex items-start justify-between gap-4"><div><h2 className="text-base font-bold">Alertas operativas</h2><p className="mt-1 text-sm text-slate-500">Equipos críticos, mantenimientos de los próximos 14 días y stock bajo.</p></div><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-lg px-2 py-1 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900">Cerrar</button></div><InternalNotificationCenter /></section>}
 
-      {error && <Notice tone="error" className="mb-6" action={<button type="button" onClick={() => void loadDashboard()} className="font-semibold underline-offset-4 hover:underline">Reintentar</button>}>{error}</Notice>}
+      {error && <Notice tone="error" className="mb-6" action={<button type="button" onClick={reloadDashboard} className="font-semibold underline-offset-4 hover:underline">Reintentar</button>}>{error}</Notice>}
 
       <section className="grid grid-cols-2 gap-3 border-b border-slate-200 pb-6 sm:gap-5 sm:pb-7 xl:grid-cols-4">
         {metrics.map((metric) => (

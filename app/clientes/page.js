@@ -166,9 +166,6 @@ export default function Clientes() {
     cargarClientes()
   }, [cargarClientes])
 
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [search, statusFilter, cityFilter])
 
   const filtrados = clientes.filter((c) => {
     const matchesSearch =
@@ -208,20 +205,9 @@ export default function Clientes() {
   const endIndex = Math.min(startIndex + rowsPerPage, filtrados.length)
   const pageRows = filtrados.slice(startIndex, endIndex)
 
-  useEffect(() => {
-    if (filtrados.length === 0) {
-      setSelectedClientId(null)
-      return
-    }
-
-    const exists = filtrados.some((c) => String(c.id) === String(selectedClientId))
-    if (!exists) {
-      const first = filtrados[0]
-      setSelectedClientId(first?.id || null)
-    }
-  }, [filtrados, selectedClientId])
-
-  const selectedClient = filtrados.find((c) => String(c.id) === String(selectedClientId)) || null
+  // La fila seleccionada se deriva: si el filtro la oculta, se usa la primera visible.
+  const selectedClient = filtrados.find((c) => String(c.id) === String(selectedClientId)) || filtrados[0] || null
+  const selectedId = selectedClient?.id ?? null
 
   const handleExport = () => {
     const csvRows = [
@@ -479,12 +465,12 @@ export default function Clientes() {
             aria-label="Buscar clientes"
             placeholder="Buscar cliente, contacto o empresa..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setCurrentPage(1) }}
             className="block h-11 w-full rounded-lg border border-slate-200 bg-white py-2 pl-10 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
         </div>
-          <select aria-label="Filtrar por estado" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-blue-500"><option value="todo">Estado: Todos</option><option value="activos">Estado: Activos</option><option value="inactivos">Estado: Inactivos</option><option value="suspendidos">Estado: Suspendidos</option></select>
-          <select aria-label="Filtrar por ciudad" value={cityFilter} onChange={(event) => setCityFilter(event.target.value)} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-blue-500"><option value="todas">Ciudad: Todas</option>{cityOptions.map((city) => <option key={city} value={city.toLowerCase()}>{city}</option>)}</select>
+          <select aria-label="Filtrar por estado" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setCurrentPage(1) }} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-blue-500"><option value="todo">Estado: Todos</option><option value="activos">Estado: Activos</option><option value="inactivos">Estado: Inactivos</option><option value="suspendidos">Estado: Suspendidos</option></select>
+          <select aria-label="Filtrar por ciudad" value={cityFilter} onChange={(event) => { setCityFilter(event.target.value); setCurrentPage(1) }} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-blue-500"><option value="todas">Ciudad: Todas</option>{cityOptions.map((city) => <option key={city} value={city.toLowerCase()}>{city}</option>)}</select>
           <button type="button" onClick={handleImportClick} disabled={importing} className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60">{importing ? "Importando..." : "Importar CSV"}</button>
         </div>
 
@@ -500,7 +486,7 @@ export default function Clientes() {
           <div className="overflow-hidden">
             <div className="px-3 py-3 space-y-3 lg:hidden">
               {pageRows.map((cliente) => {
-                const selected = String(selectedClientId) === String(cliente.id)
+                const selected = String(selectedId) === String(cliente.id)
                 const equiposCount = equiposByCliente[String(cliente.id)] || 0
                 return (
                   <article
@@ -564,7 +550,7 @@ export default function Clientes() {
               </thead>
               <tbody>
                 {pageRows.map((cliente) => {
-                  const selected = String(selectedClientId) === String(cliente.id)
+                  const selected = String(selectedId) === String(cliente.id)
                   const equiposCount = equiposByCliente[String(cliente.id)] || 0
                   return (
                     <tr

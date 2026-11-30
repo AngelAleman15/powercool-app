@@ -66,9 +66,6 @@ export default function AdminPage() {
   const canManageRoles = currentRole === "admin" || currentRole === "owner"
 
   const loadAdminData = useCallback(async () => {
-    setLoading(true)
-    setError("")
-
     try {
       const [profilesRes, permissionsRes] = await Promise.all([
         supabase.from("profiles").select("id, email, full_name, role").order("full_name", { ascending: true }),
@@ -83,6 +80,7 @@ export default function AdminPage() {
         throw permissionsRes.error
       }
 
+      setError("")
       setProfiles((profilesRes.data || []) as ProfileRow[])
       setPermissionsRows((permissionsRes.data || []) as PermissionRow[])
     } catch (loadError) {
@@ -98,6 +96,12 @@ export default function AdminPage() {
   useEffect(() => {
     void loadAdminData()
   }, [loadAdminData])
+
+  const reloadAdminData = () => {
+    setLoading(true)
+    setError("")
+    void loadAdminData()
+  }
 
   const roleSummary = useMemo(() => {
     const counts = profiles.reduce<Record<RoleKey, number>>(
@@ -202,7 +206,7 @@ export default function AdminPage() {
           </div>
         </section>
 
-        {error && <Notice tone="error" action={<button type="button" onClick={() => void loadAdminData()} className="font-semibold underline-offset-4 hover:underline">Reintentar</button>}>{error}</Notice>}
+        {error && <Notice tone="error" action={<button type="button" onClick={reloadAdminData} className="font-semibold underline-offset-4 hover:underline">Reintentar</button>}>{error}</Notice>}
         {message && !error && <Notice tone="success">{message}</Notice>}
 
         {authLoading || loading ? (

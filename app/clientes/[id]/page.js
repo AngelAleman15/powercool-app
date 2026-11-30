@@ -149,9 +149,6 @@ export default function ClienteDetallePage() {
   }, [formData.ciudad])
 
   const cargarDatos = useCallback(async () => {
-    setLoading(true)
-    setLoadFailed(false)
-
     try {
       const [clienteRes, equiposResOrdered, tramitesResOrdered] = await Promise.all([
         supabase.from("clientes").select("*").eq("id", clienteId).single(),
@@ -188,6 +185,7 @@ export default function ClienteDetallePage() {
           .eq("cliente_id", clienteId)
       }
 
+      setLoadFailed(false)
       setCliente(clienteRes.data)
       setEquipos(equiposRes.data || [])
       setTramites(tramitesRes.data || [])
@@ -375,7 +373,7 @@ export default function ClienteDetallePage() {
     )
   }
 
-  if (!cliente && loadFailed) return <LoadErrorState title="No se pudo cargar el cliente" description="Revisa tu conexión o tus permisos e inténtalo nuevamente." backHref="/clientes" backLabel="Volver a clientes" onRetry={() => void cargarDatos()} />
+  if (!cliente && loadFailed) return <LoadErrorState title="No se pudo cargar el cliente" description="Revisa tu conexión o tus permisos e inténtalo nuevamente." backHref="/clientes" backLabel="Volver a clientes" onRetry={() => { setLoading(true); setLoadFailed(false); void cargarDatos() }} />
   if (!cliente) return null
 
   return (

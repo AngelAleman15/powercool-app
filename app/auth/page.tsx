@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { FormEvent, useCallback, useEffect, useState } from "react"
+import { FormEvent, useCallback, useEffect, useState, useSyncExternalStore } from "react"
 import { supabase } from "@/lib/supabase"
 import { useAuthSession } from "@/lib/useAuthSession"
 
@@ -25,6 +25,10 @@ function ShieldIcon({ className = "" }: { className?: string }) {
   return <svg aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3 5 6v5c0 4.5 2.8 8 7 10 4.2-2 7-5.5 7-10V6l-7-3Z" /><path strokeLinecap="round" strokeLinejoin="round" d="m9.5 12 1.7 1.7 3.4-3.4" /></svg>
 }
 
+const noopSubscribe = () => () => {}
+const readSavedEmail = () => { try { return window.localStorage.getItem(LAST_EMAIL_KEY) || "" } catch { return "" } }
+const readActivationParam = () => new URLSearchParams(window.location.search).get("activation") === "1"
+
 function getCooldownStorageKey(email: string) {
   const normalizedEmail = String(email || "").trim().toLowerCase()
   return `powercool.auth.lastMagicLinkAt:${normalizedEmail || "anon"}`
@@ -44,7 +48,10 @@ const inputClass = "w-full rounded-lg border border-slate-300 bg-white py-3 pl-1
 export default function AuthPage() {
   const router = useRouter()
   const { loading, user } = useAuthSession()
-  const [email, setEmail] = useState("")
+  const savedEmail = useSyncExternalStore(noopSubscribe, readSavedEmail, () => "")
+  const activationFromUrl = useSyncExternalStore(noopSubscribe, readActivationParam, () => false)
+  const [typedEmail, setEmail] = useState<string | null>(null)
+  const email = typedEmail ?? savedEmail
   const [fullName, setFullName] = useState("")
   const [accessCode, setAccessCode] = useState("")
   const [sending, setSending] = useState(false)
@@ -55,7 +62,8 @@ export default function AuthPage() {
   const [showAccessCode, setShowAccessCode] = useState(false)
   const [error, setError] = useState("")
   const [message, setMessage] = useState("")
-  const [activationFromLink, setActivationFromLink] = useState(false)
+  const [activationOverride, setActivationFromLink] = useState<boolean | null>(null)
+  const activationFromLink = activationOverride ?? activationFromUrl
 
   const syncPendingIdentity = useCallback(async (activeUser: { id: string; email?: string; user_metadata?: { full_name?: string; name?: string } } | null | undefined) => {
     if (!activeUser?.id || !activeUser?.email || typeof window === "undefined") return { codeActivated: false }
@@ -70,12 +78,6 @@ export default function AuthPage() {
 
     window.localStorage.setItem(LAST_EMAIL_KEY, normalizedEmail)
     return { codeActivated: false }
-  }, [])
-
-  useEffect(() => {
-    const savedEmail = window.localStorage.getItem(LAST_EMAIL_KEY)
-    if (savedEmail) setEmail(savedEmail)
-    setActivationFromLink(new URLSearchParams(window.location.search).get("activation") === "1")
   }, [])
 
   useEffect(() => {
