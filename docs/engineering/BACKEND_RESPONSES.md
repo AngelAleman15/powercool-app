@@ -34,9 +34,9 @@ Pruebas: UPDATE devuelve updated_at; tipos/estados de trámites correctos. Front
 
 ## BR-06 — Entorno aislado
 
-Estado: resuelto localmente con Docker/WSL y Supabase real. Auth, SMTP Mailpit, JWT, PostgREST y PostgreSQL 17 operativos; cuatro roles y fixtures ficticios. Se reconstruyó desde cero con tres migraciones y se reconciliaron las cuatro remotas dentro del baseline local. Credenciales generadas únicamente en archivos ignorados.
+Estado: resuelto localmente con Docker/WSL y Supabase real. Auth, SMTP Mailpit, JWT, PostgREST y PostgreSQL 17 operativos; cuatro roles y fixtures ficticios. Se reconstruyó desde cero con cuatro migraciones y se reconciliaron las cuatro remotas dentro del baseline local. Credenciales generadas únicamente en archivos ignorados.
 
-Pruebas: 15 de staging real, 16 regresiones rápidas y ocho Chromium sobre integración. Instrucciones: STAGING.md, npm run staging:start/status/seed; copiar solo .staging/app.env.local al .env.local del checkout. Staging remoto compartido no creado: requiere aprobación y cupo gratuito confirmado; ya se observan dos proyectos activos en la organización conectada. No usar credenciales productivas.
+Pruebas: 16 de staging real, 16 regresiones rápidas y ocho Chromium sobre integración. Instrucciones: STAGING.md, npm run staging:start/status/seed; copiar solo .staging/app.env.local al .env.local del checkout. Staging remoto compartido no creado: requiere aprobación y cupo gratuito confirmado; ya se observan dos proyectos activos en la organización conectada. No usar credenciales productivas.
 
 ## BR-07 — Joins nulos
 

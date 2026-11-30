@@ -21,7 +21,7 @@ Repositorio original limpio, remoto público, fetch completado; master coincide 
 | PWA-01 | P1 | Cache almacena HTML y RSC arbitrarios | Solo cache estático |
 | UX-01 | P2 | Acciones Próximamente y dashboard WIP | Documentar para Claude |
 | ARCH-01 | P2 | App cliente sin middleware, SSR auth ni API propia | Mantener arquitectura; RLS es frontera de seguridad |
-| TENANT-01 | P0 condicional | No existe aislamiento por empresa | Confirmar operación para una organización; multiempresa requiere arquitectura autorizada |
+| TENANT-01 | Cerrado por ADR-001 | Aplicación interna de una única empresa confirmada | No se requiere aislamiento multiempresa; retirado como bloqueo de entrega |
 
 No se modificará producción, no se enviarán correos y no se probarán escrituras reales. Los cambios de frontend compartidos necesitan coordinación; esta entrega se limita a lib, SQL, configuración, pruebas y documentación.
 
@@ -40,7 +40,7 @@ Las correcciones de aplicación están preparadas en la rama; las de base de dat
 | CFG-01/PWA-01 | Corregidos; configuración validada y cache limitado a estáticos |
 | DEP-01 (P0 por dependencias críticas) | 28 hallazgos npm iniciales; 0 en rama corregida. Producción conserva el commit anterior |
 | FE-01 (P1) | Seis errores lint en frontend existente. La actualización de transitivas revela la regla también con eslint-config-next original; no se ocultó ni desactivó |
-| TENANT-01 | P0 condicional a multiempresa, decisión arquitectónica pendiente |
+| TENANT-01 | Cerrado por ADR-001: single-tenant confirmado; no bloquea la entrega |
 
 ### Dependencias
 
@@ -72,8 +72,12 @@ En Supabase local se corrigieron y verificaron SEC-01/02/03, AUTH-01/02/03, INV-
 
 No están corregidos en producción: no se ejecutó DDL/DML remoto. El historial se preserva en supabase/history y la cadena nueva se aplicó únicamente en local. Ver MIGRATION_PLAN.md antes de proponer aplicación.
 
-PowerCool 1.0 se trata como una organización. No existe identificación de tenant ni selector de organizaciones; no hay evidencia de requerimiento multiempresa. Alternativas: mantener instancia única interna; desplegar proyectos separados por cliente con aislamiento operativo; o implementar tenant_id, membresías y RLS transversal en un proyecto compartido mediante un cambio arquitectónico autorizado. No se eligió ni implementó esta última opción. El propietario debe confirmar el alcance interno.
+El propietario confirmó oficialmente PowerCool como aplicación privada single-tenant de una única empresa: [ADR-001](../architecture/ADR-001-single-tenant.md). No se implementarán organizaciones, tenants ni aislamiento multiempresa. TENANT-01 queda cerrado por alcance y no bloquea la entrega. Se mantienen acceso autorizado, registro público deshabilitado, roles/módulos y RLS efectiva.
 
 Nuevo P1 NOTIF-01: propietario requiere avisos con app cerrada. Inspección confirma que el sistema actual depende de componentes montados/localStorage y no dispone de suscripciones ni emisor Web Push. El handler push aislado no satisface el circuito. Ver NOTIFICATIONS_REQUIREMENTS.md.
 
 DB-01 se reconcilió documentalmente con las cuatro sentencias remotas originales y un baseline local basado en catálogo. La reconciliación del historial productivo y cualquier upgrade requieren revisión y autorización; no se alteraron versiones remotas. Advisors locales solo reportaron cinco advertencias de políticas redundantes (performance). Evidencia de pruebas y límites en SPRINT_02_REPORT.md.
+
+## Actualización ADR-001
+
+TENANT-01 queda cerrado por alcance oficial single-tenant; no implementar multiempresa. La migración local 20261130224751_prohibit_self_role_assignment añade defensa servidor ante cambios del rol propio (incluso admin/owner) y deniega inserción directa del perfil propio. La creación autorizada de cuentas mediante mantenimiento y la asignación a otras cuentas por administradores conservan sus controles. La prueba de registro público rechazado usa Auth real local; no acredita la configuración de signup alojada ni modifica producción.

@@ -13,6 +13,7 @@ El esquema remoto aún contiene las brechas descritas en AUDIT.md. El preflight 
 | 20261130221803_staging_baseline | Snapshot de tablas/constraints/índices/funciones/políticas; reconcilia las cuatro migraciones archivadas | Solo DB nueva de staging |
 | 20261130221959_database_security | Roles y RLS por módulo, RPC con autorización, grants mínimos, identidad del actor y auditoría inicial | Staging; candidato futuro de producción |
 | 20261130222001_inventory_idempotency_and_tramite_integrity | Core privado, wrapper RPC con idempotencia, integridad de trámites, timestamps | Staging; candidato futuro de producción |
+| 20261130224751_prohibit_self_role_assignment | ADR-001: bloquear autoasignación de roles e inserción directa del perfil propio | Staging; candidato futuro de producción |
 
 Cada archivo tiene BEGIN/COMMIT. Se verificó la reconstrucción completa mediante Supabase db reset local, seguida de seed y pruebas reales. Las cuatro migraciones históricas se ejecutan de forma idempotente dentro del baseline local y no se inventa un historial productivo distinto.
 
@@ -39,7 +40,7 @@ El ensayo local creó un pg_dump custom y lo restauró en powercool_recovery, un
 
 1. Revisión de ambos PR y de los archivos SQL exactos; backup y restore soportado verificados; sin errores de preflight.
 2. Reconciliar explícitamente el baseline consolidado con las cuatro versiones remotas, sin ejecutar de nuevo el baseline. Cualquier reparación del historial es una escritura remota y requiere aprobación propia.
-3. Aplicar solo las dos migraciones de upgrade en orden durante ventana aprobada, registrando sus versiones únicamente después del commit correspondiente. Establecer lock_timeout y statement_timeout adecuados; si no obtiene locks, abortar y reprogramar.
+3. Aplicar solo las tres migraciones de upgrade en orden durante ventana aprobada, registrando sus versiones únicamente después del commit correspondiente. Establecer lock_timeout y statement_timeout adecuados; si no obtiene locks, abortar y reprogramar.
 4. Si la primera confirma y la segunda falla, conservar el endurecimiento de la primera: el frontend existente usa la firma de nueve parámetros y sigue siendo compatible. No volver a políticas vulnerables para desbloquear la UI.
 5. Recargar el esquema PostgREST y ejecutar pruebas posteriores con cuentas específicas del entorno autorizado.
 
@@ -54,3 +55,6 @@ Si fuera imprescindible restaurar datos: usar el respaldo autorizado y el proced
 ## Pruebas posteriores
 
 Auth por contraseña/magic link, refresh y logout; matriz admin/owner/técnico/visor/anon; inserción de perfiles y promoción negativa; joins nulos; RPC vieja y nueva; identidad del actor; misma clave concurrente y payload conflictivo; salida concurrente sin sobregiro; trámites válidos/invalidos y carrera con transferencia de equipo; historial inmutable, timestamps, advisors y UI móvil. Confirmar que producción conserva sus datos y que no hay permisos ampliados por accidente.
+
+
+La migración ADR-001 es transaccional y no reasigna cuentas existentes. Permite mantenimiento confiable por roles DB postgres/service_role, no claims editables del usuario. El registro público debe estar deshabilitado también en Auth del entorno aprobado; esta decisión no modifica configuración productiva. Verificar que el frontend no ofrezca cambiar el rol propio y que administradores autorizados puedan gestionar otras cuentas.

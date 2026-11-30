@@ -1,6 +1,6 @@
 # Supabase staging — Sprint 02
 
-PowerCool 1.0 se trata como aplicación interna de una organización, pendiente de confirmación del propietario. No se incorporó multiempresa ni se copiaron datos personales de producción.
+PowerCool es una aplicación privada single-tenant de una única empresa, confirmado por el propietario en [ADR-001](../architecture/ADR-001-single-tenant.md). No se implementarán organizaciones ni tenants. No se copiaron datos personales de producción.
 
 ## Entorno verificado
 
