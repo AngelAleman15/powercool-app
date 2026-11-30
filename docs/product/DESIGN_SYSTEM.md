@@ -62,3 +62,12 @@ En Tailwind se usan equivalentes `slate-*` y `blue-600/700`. **No introducir** n
 | En proceso | azul | Atención | azul/ámbar |
 | Completado | esmeralda | En mantenimiento | ámbar |
 | Cancelado | gris/rosa | Crítico / Fuera de servicio | rosa |
+
+## Patrones agregados en Sprint 03
+
+- **Escritura:** mostrar acciones de alta/edición solo si `canWriteModule(role, permissions, módulo)`. Para quien solo puede leer, un aviso breve ("Tu rol puede consultar…, pero no…") en lugar de un formulario que fallará.
+- **Errores de operaciones:** `describeBackendError(error, { validation, conflict, fallback })`. Nunca mostrar `error.message` crudo salvo excepciones `P0001` pensadas para el usuario.
+- **Reintentos:** solo se ofrece "puedes reintentar" cuando la operación es idempotente (inventario con clave). En otro caso, pedir verificar antes de repetir.
+- **Sesión:** error de validación → panel con Reintentar y Cerrar sesión; nunca spinner infinito.
+- **Notificaciones:** tres conceptos distintos y siempre rotulados: *Alertas internas* (se calculan al abrir la app), *Notificaciones push* (llegan con la app cerrada, requieren servidor) y *Avisos locales* (solo con la app abierta). Un estado "activo" o "enviado" solo se muestra con confirmación del servidor.
+- **PDF:** generar con jsPDF como texto (no capturas de pantalla).

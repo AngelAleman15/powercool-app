@@ -114,3 +114,14 @@ Búsqueda en todo el repositorio (excepto `node_modules`, `.next`, `.git`), en e
 | `components/UruguayMap.tsx` | Ninguna (su `import("leaflet")` es interno) | Único consumidor de `leaflet`/`@types/leaflet`. Además `app/globals.css` importa `leaflet/dist/leaflet.css` y reglas `.leaflet-*`: **~15 KB de CSS sin comprimir que hoy se envían en todas las páginas** | El mapa de clientes usa un iframe de Google Maps, no Leaflet | **Sí, seguro**, junto con el `@import` y las reglas `.leaflet-*` |
 
 No se eliminó nada: es una baja de código que requiere autorización, y quitar `recharts`/`leaflet` cambia `package.json`/lockfile (coordinar con Codex, que actualizó dependencias).
+
+## Sprint 03 · hallazgos con backend real
+
+| # | Severidad | Problema | Estado |
+| --- | --- | --- | --- |
+| S3-1 | P0 | Exportar PDF de un equipo fallaba siempre: `html2canvas` 1.4 no interpreta `oklch()` (Tailwind v4). En producción fallaba en silencio | Corregido: PDF con jsPDF, texto real + QR |
+| S3-2 | P1 | Cambiar el estado de un servicio desde la tarjeta no funcionaba con mouse: hover abría el menú y el clic lo cerraba | Corregido: solo clic, `aria-expanded`, Escape |
+| S3-3 | P1 | Visor veía botones de escritura que la base rechaza | Corregido: escritura = staff + módulo |
+| S3-4 | P1 | Ficha de cliente: crear equipo o editar cliente fallaba en silencio | Corregido |
+| S3-5 | P2 | Errores del backend con mensajes genéricos o técnicos | `lib/backendErrors.js` |
+| S3-6 | P3 | "Atencion", "Critico" sin tilde | Corregido |

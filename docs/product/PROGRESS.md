@@ -1,5 +1,31 @@
 # Progreso — Producto y UX
 
+## Sprint 03 · 2026-11-30
+
+### Hecho
+
+- **Validación funcional real** contra el Supabase local de Codex: 18 pruebas propias + 8 de Codex sobre el build integrado. Detalle por flujo en `TEST_REPORT.md`.
+- **Fallos reales encontrados y corregidos:** exportación PDF rota en todos los navegadores (desde la migración a Tailwind v4), menú de estado de servicios que no respondía al clic en escritorio, etiquetas "Atencion"/"Critico".
+- **Contrato actualizado de Codex en la UI:**
+  - Sesión: panel con Reintentar (`retrySession`) y Cerrar sesión ante timeout o error, sin spinner infinito ni redirección silenciosa.
+  - Inventario: clave de idempotencia por intención, reintento seguro, `23505` como conflicto y compatibilidad con un backend sin el parámetro.
+  - Servicios: el cliente sigue al equipo elegido; mensajes para `23514`.
+  - Permisos: los botones de escritura exigen rol de staff + permiso del módulo; visor ve estados de solo lectura.
+  - Errores reales: `lib/backendErrors.js` (denegado, validación, conflicto, sesión, red).
+- **Notificaciones:** Configuración separa alertas internas, notificaciones push y avisos locales. El panel push muestra soporte, permiso y suscripción reales y no ofrece activar ni afirma envíos sin servidor. Contrato propuesto a Codex en BR-13.
+
+### Decisiones pendientes
+
+1. **Eliminar los cuatro archivos sin uso** (+ CSS de Leaflet). Preparado; espera autorización explícita del propietario.
+2. **Contrato push (BR-13):** nombres de RPC, preferencias y qué cuenta como "entregado".
+3. **`html2canvas`** quedó sin uso tras el arreglo del PDF: retirarlo junto con `recharts`/`leaflet` (Codex, BR-14).
+
+### Bloqueos
+
+- Push con app cerrada: sin backend de envío (P1 del propietario, del lado de Codex).
+- Cámara física para QR.
+- Staging remoto compartido (para previews) no creado: requiere aprobación de Codex/propietario.
+
 ## Sprint 02 · 2026-11-30
 
 ### Hecho

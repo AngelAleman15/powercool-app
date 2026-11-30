@@ -37,3 +37,24 @@ Todo con **Supabase simulado** (`page.route` sobre `127.0.0.1:54321`). Ninguna p
 - Aplicar y verificar la SQL de Codex en un entorno aislado; repetir `ui.spec.mjs` contra ese entorno (hoy los datos son simulados).
 - Decidir el orden de merge: la rama de Claude no depende de la de Codex, pero I-1 solo es visible con las dependencias de Codex.
 - `usuario` en `movimientos_repuestos`: confirmar que la columna existe en producción antes de desplegar (la consulta de Inventario la pide).
+
+## Sprint 03 · contra `integration/sprint-02` y staging real
+
+Base: `origin/integration/sprint-02` (`0a82603`) + `feature/claude-ui-audit`, en el worktree local `integration/claude-codex` (no publicado; la rama oficial la administra Codex). Fusión sin conflictos. Lint 0, tsc OK, `npm test` 17/17, build OK con `.staging/app.env.local`.
+
+| # | Hallazgo | Resolución |
+| --- | --- | --- |
+| I-11 | El hook expone `retrySession()` y timeout de 10 s; BR-04 pide no redirigir en silencio | `AuthGate` muestra panel con Reintentar y Cerrar sesión; probado con validación colgada real |
+| I-12 | RPC de inventario acepta `p_idempotency_key`; producción aún no | Clave por intención; si el backend responde `PGRST202` (parámetro desconocido) se repite una sola vez sin clave, sin reintentos automáticos posteriores |
+| I-13 | Integridad de servicios (`23514`) y cliente coherente con equipo | El cliente se toma del equipo; errores traducidos |
+| I-14 | Escritura requiere staff + módulo | `lib/writeAccess.js`; probado con visor y técnico reales |
+| I-15 | El build integrado usa variables `NEXT_PUBLIC_*` fijadas al compilar | Las suites simuladas y reales necesitan builds distintos (fixture vs staging). Documentado en `TEST_REPORT.md` |
+| I-16 | Bloqueo de despliegue: PR #2 envía `p_idempotency_key` y pide la columna `usuario` | Requiere aplicar las migraciones de Codex antes de desplegar; con el fallback, un backend viejo sigue funcionando sin deduplicación |
+
+Para reproducir la suite real (con el stack de Codex ya activo):
+
+```
+STAGING_CONFIG=<ruta a .staging/config.json de Codex> npx playwright test --config tests/staging/claude/playwright.config.mjs
+```
+
+desde un checkout compilado con `.staging/app.env.local` como `.env.local`.
