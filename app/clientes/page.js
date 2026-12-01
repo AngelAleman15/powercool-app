@@ -13,68 +13,7 @@ import { useModalBehavior } from "@/lib/useModalBehavior"
 import Link from "next/link"
 import QRCodeComponent from "@/components/QRCodeComponent"
 import { CIUDADES_URUGUAY } from "@/lib/uruguayCities"
-
-const CSV_HEADERS = ["nombre", "email", "telefono", "direccion", "ciudad", "latitud", "longitud"]
-
-function escapeCsvValue(value) {
-  const text = String(value ?? "")
-  if (/[",\n\r]/.test(text)) {
-    return `"${text.replace(/"/g, '""')}"`
-  }
-  return text
-}
-
-function parseCsv(text) {
-  const rows = []
-  let row = []
-  let value = ""
-  let inQuotes = false
-
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i]
-    const next = text[i + 1]
-
-    if (char === '"' && inQuotes && next === '"') {
-      value += '"'
-      i += 1
-      continue
-    }
-
-    if (char === '"') {
-      inQuotes = !inQuotes
-      continue
-    }
-
-    if (!inQuotes && (char === "," || char === ";")) {
-      row.push(value.trim())
-      value = ""
-      continue
-    }
-
-    if (!inQuotes && (char === "\n" || char === "\r")) {
-      if (char === "\r" && next === "\n") i += 1
-      row.push(value.trim())
-      if (row.some(Boolean)) rows.push(row)
-      row = []
-      value = ""
-      continue
-    }
-
-    value += char
-  }
-
-  row.push(value.trim())
-  if (row.some(Boolean)) rows.push(row)
-  return rows
-}
-
-function normalizeHeader(header) {
-  return String(header || "")
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-}
+import { MAX_IMPORT_BYTES, analyzeClientCsv, buildClientCsv, decodeCsvBytes } from "@/lib/clientCsv"
 
 export default function Clientes() {
   const router = useRouter()
@@ -109,6 +48,9 @@ export default function Clientes() {
   const [formError, setFormError] = useState("")
   const [importing, setImporting] = useState(false)
   const [bulkMessage, setBulkMessage] = useState("")
+  const [bulkError, setBulkError] = useState("")
+  const [importReview, setImportReview] = useState(null)
+  const [importReport, setImportReport] = useState(null)
   const [editingId, setEditingId] = useState(null)
   const [showCitySuggestions, setShowCitySuggestions] = useState(false)
   const rowsPerPage = 5
@@ -216,13 +158,7 @@ export default function Clientes() {
   const selectedId = selectedClient?.id ?? null
 
   const handleExport = () => {
-    const csvRows = [
-      CSV_HEADERS.join(","),
-      ...filtrados.map((cliente) =>
-        CSV_HEADERS.map((key) => escapeCsvValue(cliente[key])).join(",")
-      ),
-    ]
-    const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8" })
+    const blob = new Blob([buildClientCsv(filtrados)], { type: "text/csv;charset=utf-8" })
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url
@@ -231,61 +167,71 @@ export default function Clientes() {
     link.click()
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
-    setBulkMessage(`Exportaste ${filtrados.length} cliente${filtrados.length === 1 ? "" : "s"}.`)
+    setBulkError("")
+    setBulkMessage(`Exportaste ${filtrados.length} cliente${filtrados.length === 1 ? "" : "s"}${filtrados.length !== clientes.length ? " (según los filtros aplicados)" : ""}.`)
   }
 
   const handleImportClick = () => {
+    setBulkMessage("")
+    setBulkError("")
+    setImportReport(null)
     fileInputRef.current?.click()
   }
 
+  // Paso 1: leer y analizar. No escribe nada hasta que el usuario confirma.
   const handleImportFile = async (event) => {
     const file = event.target.files?.[0]
     event.target.value = ""
     if (!file) return
-
     setBulkMessage("")
-    setImporting(true)
-
-    try {
-      const text = await file.text()
-      const rows = parseCsv(text)
-      if (rows.length < 2) {
-        setBulkMessage("El archivo no tiene filas para importar.")
-        return
-      }
-
-      const headers = rows[0].map(normalizeHeader)
-      const payload = rows.slice(1).map((row) => {
-        const record = {}
-        CSV_HEADERS.forEach((key) => {
-          const index = headers.indexOf(normalizeHeader(key))
-          record[key] = index >= 0 ? row[index] || "" : ""
-        })
-        return {
-          ...record,
-          latitud: toNullableNumber(record.latitud),
-          longitud: toNullableNumber(record.longitud),
-        }
-      }).filter((record) => record.nombre)
-
-      if (payload.length === 0) {
-        setBulkMessage("No encontré clientes válidos. El CSV debe tener al menos la columna nombre.")
-        return
-      }
-
-      const { error } = await supabase.from("clientes").insert(payload)
-      if (error) {
-        setBulkMessage(`No se pudo importar: ${describeBackendError(error, { validation: "Revisa las columnas y valores del CSV." }).message}`)
-        return
-      }
-
-      setBulkMessage(`Importaste ${payload.length} cliente${payload.length === 1 ? "" : "s"} correctamente.`)
-      await cargarClientes()
-    } catch {
-      setBulkMessage("No se pudo leer el archivo CSV.")
-    } finally {
-      setImporting(false)
+    setBulkError("")
+    setImportReport(null)
+    if (file.size > MAX_IMPORT_BYTES) {
+      setBulkError(`El archivo pesa ${(file.size / 1024 / 1024).toFixed(1)} MB. El máximo es 1 MB; divídelo en partes.`)
+      return
     }
+    try {
+      const { text, encoding } = decodeCsvBytes(await file.arrayBuffer())
+      const analysis = analyzeClientCsv(text, clientes)
+      if (analysis.fatal) {
+        setBulkError(`No se puede importar «${file.name}»: ${analysis.fatal}`)
+        return
+      }
+      setImportReview({ fileName: file.name, encoding, ...analysis })
+    } catch {
+      setBulkError("No se pudo leer el archivo. Verifica que sea un CSV.")
+    }
+  }
+
+  // Paso 2: solo agrega clientes nuevos, en lotes. Si un lote falla, se reintenta fila
+  // por fila para informar exactamente qué filas no se guardaron (fallo parcial).
+  const confirmImport = async () => {
+    if (!importReview?.valid.length) return
+    setImporting(true)
+    const rows = importReview.valid
+    const failures = []
+    let imported = 0
+    let stopped = ""
+    for (let start = 0; start < rows.length && !stopped; start += 100) {
+      const batch = rows.slice(start, start + 100)
+      const { error } = await supabase.from("clientes").insert(batch.map((row) => row.client))
+      if (!error) { imported += batch.length; continue }
+      const batchProblem = describeBackendError(error)
+      if (["denied", "session", "network"].includes(batchProblem.kind)) {
+        stopped = batchProblem.message
+        failures.push(...rows.slice(start).map((row) => ({ line: row.line, reason: batchProblem.message })))
+        break
+      }
+      for (const row of batch) {
+        const { error: rowError } = await supabase.from("clientes").insert([row.client])
+        if (rowError) failures.push({ line: row.line, reason: describeBackendError(rowError, { validation: "datos no aceptados por el sistema" }).message })
+        else imported += 1
+      }
+    }
+    setImporting(false)
+    setImportReport({ fileName: importReview.fileName, imported, failures, skipped: importReview.issues.length, stopped })
+    setImportReview(null)
+    if (imported) await cargarClientes()
   }
 
   const handleSubmit = async (e) => {
@@ -420,6 +366,7 @@ export default function Clientes() {
   }
 
   useModalBehavior(showModal, handleCloseModal)
+  useModalBehavior(Boolean(importReview) && !importing, () => setImportReview(null))
   useModalBehavior(showEquiposModal, () => setShowEquiposModal(false))
   useModalBehavior(showMantenimientosModal, () => setShowMantenimientosModal(false))
 
@@ -477,11 +424,17 @@ export default function Clientes() {
         </div>
           <select aria-label="Filtrar por estado" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setCurrentPage(1) }} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-blue-500"><option value="todo">Estado: Todos</option><option value="activos">Estado: Activos</option><option value="inactivos">Estado: Inactivos</option><option value="suspendidos">Estado: Suspendidos</option></select>
           <select aria-label="Filtrar por ciudad" value={cityFilter} onChange={(event) => { setCityFilter(event.target.value); setCurrentPage(1) }} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-blue-500"><option value="todas">Ciudad: Todas</option>{cityOptions.map((city) => <option key={city} value={city.toLowerCase()}>{city}</option>)}</select>
-          <button type="button" hidden={!canWrite} onClick={handleImportClick} disabled={importing} className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60">{importing ? "Importando..." : "Importar CSV"}</button>
+          <button type="button" hidden={!canWrite} onClick={handleImportClick} disabled={importing} className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60">{importing ? "Importando…" : "Importar CSV"}</button>
         </div>
 
         {loadError && <Notice tone="error" className="mx-5 mt-4" action={<button type="button" onClick={() => void cargarClientes()} className="font-semibold underline-offset-4 hover:underline">Reintentar</button>}>{loadError}</Notice>}
         {bulkMessage && !loadError && <Notice tone="info" className="mx-5 mt-4" action={<button type="button" onClick={() => setBulkMessage("")} className="font-semibold underline-offset-4 hover:underline">Cerrar</button>}>{bulkMessage}</Notice>}
+        {bulkError && <Notice tone="error" className="mx-5 mt-4" action={<button type="button" onClick={() => setBulkError("")} className="font-semibold underline-offset-4 hover:underline">Cerrar</button>}>{bulkError}</Notice>}
+        {importReport && <Notice tone={importReport.failures.length ? "warning" : "success"} className="mx-5 mt-4" action={<button type="button" onClick={() => setImportReport(null)} className="font-semibold underline-offset-4 hover:underline">Cerrar</button>}>
+          <p className="font-semibold">Importación de «{importReport.fileName}»: {importReport.imported} cliente{importReport.imported === 1 ? "" : "s"} agregado{importReport.imported === 1 ? "" : "s"}{importReport.skipped ? `, ${importReport.skipped} fila${importReport.skipped === 1 ? "" : "s"} omitida${importReport.skipped === 1 ? "" : "s"} en la revisión` : ""}{importReport.failures.length ? `, ${importReport.failures.length} no se pudieron guardar` : ""}.</p>
+          {importReport.stopped && <p className="mt-1">Se detuvo la importación: {importReport.stopped}</p>}
+          {importReport.failures.length > 0 && <ul className="mt-2 list-disc space-y-0.5 pl-5">{importReport.failures.slice(0, 10).map((failure) => <li key={failure.line}>Fila {failure.line}: {failure.reason}</li>)}{importReport.failures.length > 10 && <li>… y {importReport.failures.length - 10} más.</li>}</ul>}
+        </Notice>}
 
       {loading ? (
         <div className="flex items-center justify-center py-10">
@@ -1017,6 +970,35 @@ export default function Clientes() {
         .client-directory :global([class*="text-[#607b9f]"]), .client-directory :global([class*="text-[#47658d]"]), .client-directory :global([class*="text-[#6f87a8]"]) { color: #64748b !important; }
         .client-directory :global([class*="rounded-md"]) { border-radius: .75rem; }
       `}</style>
+
+      {importReview && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-0 sm:items-center sm:p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="import-review-title" className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-[var(--pc-shadow-float)] sm:rounded-xl sm:p-6">
+            <h2 id="import-review-title" className="text-xl font-bold text-slate-950">Revisar importación</h2>
+            <p className="mt-1 break-all text-sm text-slate-500">{importReview.fileName} · separador {importReview.delimiter === ";" ? "punto y coma" : importReview.delimiter === "\t" ? "tabulador" : "coma"}{importReview.encoding === "windows-1252" ? " · codificación de Excel (Windows-1252)" : ""}</p>
+            <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded-lg border border-slate-200 px-3 py-2.5"><dt className="text-xs text-slate-500">Filas en el archivo</dt><dd className="mt-1 text-lg font-semibold text-slate-950">{importReview.total}</dd></div>
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5"><dt className="text-xs text-emerald-700">Se agregarán</dt><dd className="mt-1 text-lg font-semibold text-emerald-800">{importReview.valid.length}</dd></div>
+              <div className="rounded-lg border border-slate-200 px-3 py-2.5"><dt className="text-xs text-slate-500">Ya existentes (no se modifican)</dt><dd className="mt-1 text-lg font-semibold text-slate-950">{importReview.duplicatesExisting}</dd></div>
+              <div className="rounded-lg border border-slate-200 px-3 py-2.5"><dt className="text-xs text-slate-500">Repetidas o con errores</dt><dd className="mt-1 text-lg font-semibold text-slate-950">{importReview.issues.length - importReview.duplicatesExisting}</dd></div>
+            </dl>
+            {importReview.issues.length > 0 && (
+              <div className="mt-4">
+                <p className="text-sm font-semibold text-slate-800">Filas que no se importarán</p>
+                <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                  {importReview.issues.slice(0, 50).map((issue) => <li key={issue.line}>Fila {issue.line}: {issue.reason}</li>)}
+                  {importReview.issues.length > 50 && <li>… y {importReview.issues.length - 50} más.</li>}
+                </ul>
+              </div>
+            )}
+            <p className="mt-4 text-xs leading-5 text-slate-500">La importación solo agrega clientes nuevos. No modifica ni borra clientes existentes.</p>
+            <div className="mt-5 flex gap-3">
+              <button type="button" onClick={() => setImportReview(null)} disabled={importing} className="min-h-11 flex-1 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">Cancelar</button>
+              <button type="button" onClick={confirmImport} disabled={importing || importReview.valid.length === 0} className="min-h-11 flex-1 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">{importing ? "Importando…" : `Importar ${importReview.valid.length} cliente${importReview.valid.length === 1 ? "" : "s"}`}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
