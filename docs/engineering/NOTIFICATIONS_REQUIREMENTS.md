@@ -25,3 +25,7 @@ Frontend de Claude: activación explícita desde un gesto del usuario, estado re
 5. Acordar si cerrar todo el navegador, forzarlo desde el sistema operativo o dispositivo apagado deben cubrirse; Web Push depende del soporte y políticas del navegador/OS y no garantiza entrega inmediata en cualquier estado.
 
 La Push API está diseñada para recibir mensajes desde un servidor aunque la app no esté cargada; necesita suscripción y servicio emisor. [Referencia MDN](https://developer.mozilla.org/en-US/docs/Web/API/Push_API). No se implementó todavía el circuito servidor ni se solicitaron recursos pagos.
+
+## Sprint 03 — avance de aceptación
+
+Implementación real descrita en PUSH_ARCHITECTURE.md. Chrome Windows recibió un push cifrado FCM con todas las pestañas PowerCool cerradas; proveedor aceptado, callback SW recibido y showNotification resuelto constan por separado en evidence/push-closed-tab.json. No es evento sintético ni prueba de lectura humana. Se programan mantenimientos diarios desde 08:00 Montevideo y cambios críticos/stock por episodio; preferencias y permisos se revalidan al enviar. Producción no está habilitada. Falta aceptación física en los dispositivos del propietario y autorización de infraestructura/configuración productiva.

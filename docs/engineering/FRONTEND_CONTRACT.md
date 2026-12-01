@@ -84,3 +84,15 @@ Esta decisión no autoriza cambios en producción ni cierra las brechas pendient
 
 
 Entrega Claude eb403c8 integrada: BR-08 resuelto, lint completo sin errores en integration/sprint-02. Sus cambios de /auth y Navbar muestran errores de validación y contemplan el contrato de sesión. Ver BACKEND_RESPONSES.md para estados vigentes y BR-09…BR-12. No ampliar permisos para mostrar el nombre de otros actores.
+
+## Sprint 03 — contrato definitivo Web Push (BR-13)
+
+Coordinado en PR #2 antes de modificar archivos compartidos. Rama oficial actual: integration/sprint-03; Claude entrega en feature/claude-ui-audit y Codex integra. No fusionar master.
+
+Se mantienen las cuatro RPC propuestas por Claude y los campos de preferencias. backendConfigured() exige health real de `/api/push/config` y coincidencia VAPID, no solo variable pública. La UI confirma alta/baja con servidor. Suscripción vinculada a auth.uid() y session_id real; máximo diez dispositivos activos por usuario. Endpoints y claves son privados; no registrar payloads de RPC en analytics.
+
+Nuevas RPC autenticadas: obtener_dispositivos_push() devuelve dispositivos propios con id/endpoint/user_agent/created_at/revoked_at/current_session; revocar_dispositivo_push(p_id uuid); revocar_dispositivos_sesion_push(); solicitar_prueba_push(p_subscription_id uuid) devuelve id y limita a una prueba cada 30 segundos por usuario; obtener_envio_push(p_id uuid) devuelve solo estado y fechas propios. La UI opcional de prueba debe distinguir entregado_al_servicio de recibido_en_dispositivo y nunca anunciar lectura humana. El panel integrado incluye lista/revocación de dispositivos. Logout del hook revoca la sesión antes de Auth; false conserva el error.
+
+Preferencias persistidas: mantenimientos/equipos_criticos/stock_bajo boolean, dias_anticipacion entero 0–7. Módulos evaluados al enviar: tramites/equipos/inventario respectivamente; preferencias no amplían permisos. Mantenimientos diarios desde 08:00 Montevideo; condición crítica/stock bajo por episodio. Payload y pantalla bloqueada siempre genéricos. Detalles se consultan al abrir mediante Auth/RLS.
+
+Variables y límites: PUSH_ARCHITECTURE.md. No añadir código servidor ni secretos a componentes. Chrome Windows recibió push real con todas las pestañas PowerCool cerradas; otros dispositivos requieren aceptación física. Producción sigue sin implementación aplicada.

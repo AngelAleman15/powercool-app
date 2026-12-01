@@ -17,7 +17,12 @@
     "staging:start": "node scripts/staging/cli.mjs start",
     "staging:reset": "node scripts/staging/cli.mjs reset",
     "staging:status": "node scripts/staging/cli.mjs status",
-    "staging:stop": "node scripts/staging/cli.mjs stop"
+    "staging:stop": "node scripts/staging/cli.mjs stop",
+    "test:push": "node --test tests/push/*.test.mjs",
+    "staging:push:setup": "node scripts/staging/push-setup.mjs",
+    "staging:push:enable": "node scripts/staging/push-schedule.mjs enable",
+    "staging:push:disable": "node scripts/staging/push-schedule.mjs disable",
+    "test:push:closed-tab": "node scripts/push/closed-tab-proof.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

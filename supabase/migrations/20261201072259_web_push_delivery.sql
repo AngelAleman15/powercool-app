@@ -74,6 +74,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE sid uuid; result uuid;
 BEGIN
  sid=private.push_session();
+ PERFORM id FROM public.profiles WHERE id=auth.uid() FOR UPDATE;
  IF NOT COALESCE(private.push_endpoint_valid(p_endpoint),false) OR p_p256dh IS NULL OR p_p256dh !~ '^[A-Za-z0-9_-]{87}=?$' OR p_auth IS NULL OR p_auth !~ '^[A-Za-z0-9_-]{22}(==)?$'
  THEN RAISE EXCEPTION 'Suscripción inválida' USING ERRCODE='22023'; END IF;
  IF substring(decode(translate(p_p256dh,'-_','+/')||repeat('=',(4-length(p_p256dh)%4)%4),'base64') FROM 1 FOR 1) <> decode('04','hex') THEN
@@ -145,8 +146,8 @@ CREATE FUNCTION private.push_allowed(job private.push_outbox) RETURNS boolean LA
     ELSE false END
  );
 $$;
-CREATE FUNCTION public.programar_avisos_push() RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE total integer:=0; added integer; day date:=(now() AT TIME ZONE 'America/Montevideo')::date;
+CREATE FUNCTION public.programar_avisos_push(p_clock timestamptz DEFAULT now()) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE total integer:=0; added integer; day date:=(p_clock AT TIME ZONE 'America/Montevideo')::date;
 BEGIN
  INSERT INTO private.push_sources(kind,source_id,state,active)
  SELECT 'equipos_criticos',id,COALESCE(estado_operativo,''),estado_operativo IN('critico','mantenimiento') FROM public.equipos
@@ -160,7 +161,7 @@ BEGIN
  AND private.push_module_allowed(s.user_id,CASE WHEN src.kind='stock_bajo' THEN 'repuestos' ELSE 'equipos' END)
  ON CONFLICT(subscription_id,event_key) DO NOTHING;
  GET DIAGNOSTICS added=ROW_COUNT;total=total+added;
- IF (now() AT TIME ZONE 'America/Montevideo')::time >= '08:00'::time THEN
+ IF (p_clock AT TIME ZONE 'America/Montevideo')::time >= '08:00'::time THEN
   INSERT INTO private.push_outbox(subscription_id,user_id,event_key,kind,module,source_id,event_day)
   SELECT s.id,s.user_id,'mantenimiento:'||t.id||':'||t.fecha_programada||':'||day,'mantenimientos','tramites',t.id,day
   FROM public.tramites t CROSS JOIN public.push_subscriptions s JOIN public.push_preferences p ON p.user_id=s.user_id
@@ -175,6 +176,7 @@ CREATE FUNCTION public.solicitar_prueba_push(p_subscription_id uuid) RETURNS uui
 DECLARE sid uuid; result uuid;
 BEGIN
  sid=private.push_session();
+ PERFORM id FROM public.profiles WHERE id=auth.uid() FOR UPDATE;
  IF NOT EXISTS(SELECT 1 FROM public.push_subscriptions WHERE id=p_subscription_id AND user_id=auth.uid() AND session_id=sid AND revoked_at IS NULL)
  THEN RAISE EXCEPTION 'Dispositivo no autorizado' USING ERRCODE='42501'; END IF;
  IF EXISTS(SELECT 1 FROM private.push_outbox WHERE user_id=auth.uid() AND kind='prueba' AND created_at>now()-interval '30 seconds')

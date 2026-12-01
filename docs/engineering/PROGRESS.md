@@ -51,3 +51,7 @@ Se prepara una cuarta migración únicamente para staging que bloquea cambios de
 
 
 Actualización de integración: eb403c8 de Claude incorporado sin conflictos. Lint completo, TypeScript y build pasan en integration/sprint-02; las correcciones de presentación permanecen en su rama/PR #2. La rama backend por sí sola conserva el frontend base. Se comprobaron 17 regresiones rápidas y 16 casos de staging, incluido rechazo real de signup y de autoasignación para los cuatro roles. BR-09…BR-12 respondidos tras leer la nueva entrega.
+
+## Sprint 03
+
+Integración oficial integration/sprint-03 deriva de 486d6b9 e incorpora Claude 76e3b3a. Backend Web Push real y dependencias obsoletas retiradas; arquitectura y lanzamiento documentados en PUSH_ARCHITECTURE.md, RELEASE_CHECKLIST.md y PRODUCTION_RUNBOOK.md. Evidencia real de Chrome Windows sin pestaña PowerCool en evidence/push-closed-tab.json. Producción, master y rama remota de Claude no modificados.

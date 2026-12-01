@@ -72,3 +72,12 @@ Resuelto solo en staging mediante 20261130224751_prohibit_self_role_assignment. 
 ## BR-12 — Dependencias sin uso
 
 Sin cambios: no se recibió autorización para la eliminación solicitada. No se retiraron archivos, CSS ni dependencias; coordinar el cambio si el propietario lo aprueba.
+
+## Sprint 03 — actualización de BR-12 a BR-15
+
+- BR-12: resuelto con autorización del propietario. Referencias revisadas; archivos/CSS obsoletos de Claude b053b48 incorporados y recharts/leaflet/@types/leaflet retirados del manifiesto y lockfile. Validación: búsqueda de imports, instalación reproducible y build integrado.
+- BR-13: implementado en staging real. Contrato coordinado en PR #2, preferencias/RLS, dispositivos por sesión, outbox, programador pg_cron/Net/Vault, worker VAPID, SW push/click y callbacks separados. Ocho casos de DB push y dos regresiones rápidas nuevas; Chrome Windows recibió aviso real con pestaña cerrada. Frontend: usar health real y panel de dispositivos integrado; nunca convertir aceptación del proveedor en recepción/lectura. Plataformas adicionales, configuración y rollout productivos siguen pendientes.
+- BR-14: resuelto; html2canvas retirado tras reemplazo PDF por jsPDF/qrcode ya existentes. PDF de Claude preservado al resolver integración. Lockfile actualizado y auditoría npm sin vulnerabilidades al momento de verificar.
+- BR-15: datos exclusivamente ficticios. Suites seriales, programador pausado durante endpoints de prueba. Reconstrucción local deliberada mediante reset/seed documentada; nunca usar datos productivos ni reset remoto. Identificar fixtures por UUID, no nombres mutados por otra suite.
+
+Las referencias anteriores a falta de autorización de BR-12 y a push inexistente describen Sprint 02 y quedan sustituidas por esta actualización. BR-01/02/06/07/08/11 ya verificados localmente; producción sigue pendiente. BR-05/09 opcionales continúan diferidos.
