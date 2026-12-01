@@ -1,4 +1,6 @@
 "use client"
+import PushDevicesList from "@/components/PushDevicesList"
+
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
 import Notice from "@/components/Notice"
@@ -108,6 +110,8 @@ export default function PushNotificationsPanel() {
           ? <button type="button" onClick={disable} disabled={busy} className="min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">{busy ? "Desactivando…" : "Desactivar en este dispositivo"}</button>
           : <button type="button" onClick={enable} disabled={!canEnable || busy} className="min-h-10 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{busy ? "Activando…" : "Activar notificaciones push"}</button>}
       </div>
+
+      {serverReady && <PushDevicesList onRevoked={refreshSubscription} />}
 
       <fieldset disabled={preferencesDisabled} className="rounded-lg border border-slate-200 p-4 disabled:opacity-60">
         <legend className="px-1 text-sm font-semibold text-slate-800">Qué avisos recibir</legend>
