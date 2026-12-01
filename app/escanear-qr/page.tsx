@@ -42,6 +42,23 @@ function readRecentScans() {
   }
 }
 
+async function toPaddedCanvas(file: File) {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.max(1, 800 / Math.max(bitmap.width, bitmap.height))
+  const padding = 48
+  const canvas = document.createElement("canvas")
+  canvas.width = Math.round(bitmap.width * scale) + padding * 2
+  canvas.height = Math.round(bitmap.height * scale) + padding * 2
+  const context = canvas.getContext("2d")
+  if (!context) throw new Error("canvas")
+  context.fillStyle = "#fff"
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.imageSmoothingEnabled = false
+  context.drawImage(bitmap, padding, padding, bitmap.width * scale, bitmap.height * scale)
+  bitmap.close()
+  return canvas
+}
+
 export default function EscanearQrPage() {
   const router = useRouter()
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -174,7 +191,14 @@ export default function EscanearQrPage() {
         const reader = new BrowserQRCodeReader()
         const imageUrl = URL.createObjectURL(file)
         try {
-          handleValue((await reader.decodeFromImageUrl(imageUrl)).getText())
+          let text = ""
+          try {
+            text = (await reader.decodeFromImageUrl(imageUrl)).getText()
+          } catch {
+            // Segundo intento: imagen ampliada con margen blanco (mejora fotos chicas o recortadas al borde).
+            text = reader.decodeFromCanvas(await toPaddedCanvas(file)).getText()
+          }
+          handleValue(text)
         } finally {
           URL.revokeObjectURL(imageUrl)
         }

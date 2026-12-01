@@ -147,6 +147,8 @@ test.describe.serial('Admin · flujo operativo completo', () => {
   test('calendario muestra el mantenimiento programado', async ({ page }) => {
     await login(page, 'admin')
     await page.goto('/calendario')
+    // Vista Agenda: en Mes, los días con muchos eventos (datos de QA acumulados) se agrupan en "+N más".
+    await page.getByRole('button', { name: 'Agenda' }).click()
     const event = page.getByText(`${marca} M1`, { exact: false }).first()
     await expect(event).toBeVisible({ timeout: 15_000 })
     await event.click()
