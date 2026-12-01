@@ -111,7 +111,7 @@ export default function PushNotificationsPanel() {
           : <button type="button" onClick={enable} disabled={!canEnable || busy} className="min-h-10 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{busy ? "Activando…" : "Activar notificaciones push"}</button>}
       </div>
 
-      {serverReady && <PushDevicesList onRevoked={refreshSubscription} />}
+      {serverReady && <PushDevicesList key={subscription} onRevoked={refreshSubscription} />}
 
       <fieldset disabled={preferencesDisabled} className="rounded-lg border border-slate-200 p-4 disabled:opacity-60">
         <legend className="px-1 text-sm font-semibold text-slate-800">Qué avisos recibir</legend>
