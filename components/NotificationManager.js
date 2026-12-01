@@ -3,6 +3,7 @@
 import { useCallback, useEffect } from "react"
 import { supabase } from "@/lib/supabase"
 import { useNotifications } from "@/lib/useNotifications"
+import { parseLocalDate } from "@/lib/dates"
 
 const NOTIFICATION_COOLDOWN_MS = 12 * 60 * 60 * 1000
 
@@ -46,16 +47,18 @@ export default function NotificationManager() {
         supabase.from("repuestos").select("id, nombre, stock_actual, stock_minimo").eq("activo", true),
       ])
 
-      const now = new Date()
-      const twoDaysFromNow = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000)
+      // Fechas de calendario (YYYY-MM-DD) en hora local: new Date("2026-12-05") sería UTC y en Uruguay caería el día anterior.
+      const today = new Date(); today.setHours(0, 0, 0, 0)
+      const twoDaysFromNow = new Date(today); twoDaysFromNow.setDate(today.getDate() + 2)
       ;(maintenanceRes.data || []).forEach((item) => {
         if (!item.fecha_programada) return
-        const scheduled = new Date(item.fecha_programada)
-        if (scheduled > twoDaysFromNow) return
+        const scheduled = parseLocalDate(item.fecha_programada)
+        if (!scheduled || scheduled > twoDaysFromNow) return
         const equipment = Array.isArray(item.equipos) ? item.equipos[0] : item.equipos
         const name = equipment ? `${equipment.marca || "Equipo"} ${equipment.modelo || ""}`.trim() : "Equipo"
-        const days = Math.max(0, Math.ceil((scheduled.getTime() - now.getTime()) / 86400000))
-        sendAlert(`maintenance:${item.id}:${item.fecha_programada}`, "Mantenimiento próximo", `${name} requiere servicio ${days ? `en ${days} día${days === 1 ? "" : "s"}` : "hoy"}.`, "/tramites")
+        const days = Math.round((scheduled.getTime() - today.getTime()) / 86400000)
+        const when = days < 0 ? `vencido hace ${-days} día${days === -1 ? "" : "s"}` : days === 0 ? "programado para hoy" : `en ${days} día${days === 1 ? "" : "s"}`
+        sendAlert(`maintenance:${item.id}:${item.fecha_programada}`, days < 0 ? "Mantenimiento vencido" : "Mantenimiento próximo", `${name}: ${when}.`, `/tramites/${item.id}`)
       })
       ;(equipmentRes.data || []).forEach((item) => {
         const name = `${item.marca || "Equipo"} ${item.modelo || ""}`.trim()

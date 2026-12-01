@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation"
 import { FormEvent, useCallback, useEffect, useState, useSyncExternalStore } from "react"
 import { supabase } from "@/lib/supabase"
 import { useAuthSession } from "@/lib/useAuthSession"
+import { describeAuthError } from "@/lib/backendErrors"
 
 const LAST_EMAIL_KEY = "powercool.auth.lastEmail"
 const MAGIC_LINK_COOLDOWN_SECONDS = 60
@@ -74,7 +75,7 @@ export default function AuthPage() {
 
     if (preferredName) {
       const { error: profileError } = await supabase.from("profiles").update({ full_name: preferredName }).eq("id", activeUser.id)
-      if (profileError) return { codeActivated: false, error: profileError.message || "No se pudo guardar el nombre del perfil." }
+      if (profileError) return { codeActivated: false, error: "No se pudo guardar el nombre del perfil." }
     }
 
     window.localStorage.setItem(LAST_EMAIL_KEY, normalizedEmail)
@@ -104,7 +105,7 @@ export default function AuthPage() {
       setProcessingLink(true)
       try {
         const { data, error: setSessionError } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
-        if (setSessionError) setError(setSessionError.message || "No se pudo validar el enlace de acceso.")
+        if (setSessionError) setError(describeAuthError(setSessionError, "No se pudo validar el enlace de acceso. Solicita uno nuevo."))
         else {
           const result = await syncPendingIdentity(data.session?.user)
           const isActivationLink = new URLSearchParams(window.location.search).get("activation") === "1"
@@ -137,7 +138,7 @@ export default function AuthPage() {
       return
     }
     if (cooldownLeft > 0) {
-      setError(cooldownLeft > MAGIC_LINK_COOLDOWN_SECONDS ? "Supabase limitó temporalmente los correos. Intenta nuevamente más tarde." : `Espera ${cooldownLeft}s antes de pedir otro enlace.`)
+      setError(cooldownLeft > MAGIC_LINK_COOLDOWN_SECONDS ? "Se enviaron demasiados correos. Intenta nuevamente más tarde." : `Espera ${cooldownLeft}s antes de pedir otro enlace.`)
       return
     }
 
@@ -150,8 +151,8 @@ export default function AuthPage() {
         if (authError.status === 429 || /rate limit|too many/i.test(String(authError.message || ""))) {
           window.localStorage.setItem(getRateLimitUntilStorageKey(normalizedEmail), String(Date.now() + SERVER_RATE_LIMIT_COOLDOWN_SECONDS * 1000))
           setCooldownLeft(SERVER_RATE_LIMIT_COOLDOWN_SECONDS)
-          setError("Supabase bloqueó temporalmente el envío de emails. Intenta nuevamente dentro de una hora.")
-        } else setError(authError.message)
+          setError("Se enviaron demasiados correos. Intenta nuevamente dentro de una hora.")
+        } else setError(describeAuthError(authError, "No se pudo enviar el enlace de activación."))
         return
       }
       window.localStorage.setItem(LAST_EMAIL_KEY, normalizedEmail)
@@ -192,7 +193,7 @@ export default function AuthPage() {
     try {
       const { error: updateError } = await supabase.auth.updateUser({ password: normalizedCode })
       if (updateError) {
-        setError(updateError.message || "No se pudo guardar el código de acceso.")
+        setError(describeAuthError(updateError, "No se pudo guardar el código de acceso."))
         return
       }
       window.localStorage.setItem(LAST_EMAIL_KEY, user?.email || email.trim().toLowerCase())
@@ -204,7 +205,7 @@ export default function AuthPage() {
   const emailInput = <div><label htmlFor="email" className="text-sm font-medium text-slate-800">Correo electrónico</label><div className="relative mt-2"><FieldIcon name="email" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" placeholder="tu@empresa.com" className={inputClass} /></div></div>
   const codeInput = <div><div className="flex items-center justify-between gap-3"><label htmlFor="accessCode" className="text-sm font-medium text-slate-800">Código de acceso</label><button type="button" onClick={() => setShowAccessCode((visible) => !visible)} className="text-xs font-medium text-blue-700 underline-offset-4 hover:text-blue-800 hover:underline">{showAccessCode ? "Ocultar" : "Mostrar"}</button></div><div className="relative mt-2"><FieldIcon name="key" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input id="accessCode" type={showAccessCode ? "text" : "password"} value={accessCode} onChange={(event) => setAccessCode(event.target.value)} required minLength={MIN_ACCESS_CODE_LENGTH} autoComplete="current-password" placeholder="Tu código personal" className={inputClass} /></div></div>
   const activationRequestForm = <form onSubmit={handleMagicLink} className="mt-8 space-y-5"><div><label htmlFor="fullName" className="text-sm font-medium text-slate-800">Nombre para mostrar</label><input id="fullName" type="text" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Ej.: Ángel" autoComplete="name" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100" /></div>{emailInput}<Status message={message} error={visibleError} /><p className="text-xs leading-5 text-slate-500">El acceso debe haber sido creado por un administrador. Te enviaremos un enlace único para elegir tu código.</p><button type="submit" disabled={sending || cooldownLeft > 0} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#1463d8] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#0f56bd] focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{sending ? "Enviando…" : cooldownLeft > 0 ? `Reenviar en ${cooldownLeft}s` : "Recibir enlace de activación"}</button><button type="button" onClick={() => { setActivationMode(false); setError(""); setMessage("") }} className="w-full py-1 text-sm font-medium text-slate-600 underline-offset-4 hover:text-blue-700 hover:underline">Volver al inicio de sesión</button></form>
-  const activationCodeForm = <form onSubmit={handleSetAccessCode} className="mt-8 space-y-5">{codeInput}<Status message={message} error={visibleError} /><p className="text-xs leading-5 text-slate-500">Usa al menos {MIN_ACCESS_CODE_LENGTH} caracteres. Este código solo se envía a Supabase al guardarlo.</p><button type="submit" disabled={signingInWithCode} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#1463d8] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#0f56bd] focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{signingInWithCode ? "Guardando…" : "Guardar código y continuar"}</button></form>
+  const activationCodeForm = <form onSubmit={handleSetAccessCode} className="mt-8 space-y-5">{codeInput}<Status message={message} error={visibleError} /><p className="text-xs leading-5 text-slate-500">Usa al menos {MIN_ACCESS_CODE_LENGTH} caracteres. No se guarda en este dispositivo ni se envía por correo.</p><button type="submit" disabled={signingInWithCode} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#1463d8] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#0f56bd] focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{signingInWithCode ? "Guardando…" : "Guardar código y continuar"}</button></form>
   const signInForm = <form onSubmit={handleCodeSignIn} className="mt-8 space-y-5">{emailInput}{codeInput}<Status message={message} error={visibleError} /><button type="submit" disabled={signingInWithCode} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#1463d8] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#0f56bd] focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">{signingInWithCode ? "Ingresando…" : "Ingresar"}</button><div className="flex items-center gap-3 pt-1 text-xs text-slate-500"><span className="h-px flex-1 bg-slate-200" />¿Es tu primer acceso?<span className="h-px flex-1 bg-slate-200" /></div><button type="button" onClick={() => { setActivationMode(true); setError(""); setMessage("") }} className="w-full py-1 text-sm font-medium text-blue-700 underline-offset-4 hover:text-blue-800 hover:underline">Activar acceso por email</button></form>
   const formContent = loading || processingLink ? <p className="py-14 text-center text-sm text-slate-500">Validando sesión…</p> : user && activationFromLink ? activationCodeForm : user ? <p className="py-14 text-center text-sm text-slate-500">Redirigiendo al Panel…</p> : activationMode ? activationRequestForm : signInForm
 
