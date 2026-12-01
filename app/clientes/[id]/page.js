@@ -6,6 +6,10 @@ import Link from "next/link"
 import { supabase } from "@/lib/supabase"
 import QRCodeComponent from "@/components/QRCodeComponent"
 import LoadErrorState from "@/components/LoadErrorState"
+import { useAuthSession } from "@/lib/useAuthSession"
+import { canWriteModule } from "@/lib/writeAccess"
+import { describeBackendError } from "@/lib/backendErrors"
+import Notice from "@/components/Notice"
 import { CIUDADES_URUGUAY } from "@/lib/uruguayCities"
 
 async function fetchClienteDetalle(clienteId) {
@@ -35,6 +39,11 @@ export default function ClienteDetallePage() {
 
   const clienteId = Array.isArray(params.id) ? params.id[0] : params.id
 
+  const { role: accessRole, permissions: accessPermissions } = useAuthSession()
+  const canWrite = canWriteModule(accessRole, accessPermissions, "clientes")
+  const canWriteServices = canWriteModule(accessRole, accessPermissions, "tramites")
+  const canWriteEquipment = canWriteModule(accessRole, accessPermissions, "equipos")
+  const [actionError, setActionError] = useState("")
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [cliente, setCliente] = useState(null)
@@ -307,7 +316,9 @@ export default function ClienteDetallePage() {
   const handleCreateEquipo = async (e) => {
     e.preventDefault()
 
+    setActionError("")
     if (!equipoFormData.marca.trim() || !equipoFormData.modelo.trim()) {
+      setActionError("Marca y modelo son obligatorios.")
       return
     }
 
@@ -326,16 +337,19 @@ export default function ClienteDetallePage() {
 
     setSavingEquipo(false)
 
-    if (!error) {
-      setShowEquipoModal(false)
-      resetEquipoForm()
-      await cargarDatos()
+    if (error) {
+      setActionError(describeBackendError(error, { validation: "Revisa los datos del equipo." }).message)
+      return
     }
+    setShowEquipoModal(false)
+    resetEquipoForm()
+    await cargarDatos()
   }
 
   const handleUpdateClient = async (e) => {
     e.preventDefault()
 
+    setActionError("")
     setSaving(true)
 
     const { error } = await supabase
@@ -353,10 +367,12 @@ export default function ClienteDetallePage() {
 
     setSaving(false)
 
-    if (!error) {
-      setShowEditModal(false)
-      await cargarDatos()
+    if (error) {
+      setActionError(describeBackendError(error, { validation: "Revisa los datos del cliente." }).message)
+      return
     }
+    setShowEditModal(false)
+    await cargarDatos()
   }
 
   if (loading) {
@@ -390,6 +406,8 @@ export default function ClienteDetallePage() {
         </div>
 
         <button
+          type="button"
+          hidden={!canWrite}
           onClick={() => setShowEditModal(true)}
           className="px-4 py-2 rounded-md bg-[#1f6bc1] text-white text-sm font-semibold hover:bg-[#19599f]"
         >
@@ -520,7 +538,10 @@ export default function ClienteDetallePage() {
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-xl font-bold text-[#2a4d7a]">Equipos del Cliente ({equiposFiltrados.length}/{equipos.length})</h2>
           <button
+            type="button"
+            hidden={!canWriteEquipment}
             onClick={() => {
+              setActionError("")
               resetEquipoForm()
               setShowEquipoModal(true)
             }}
@@ -576,7 +597,8 @@ export default function ClienteDetallePage() {
                       </Link>
                       <div className="grid grid-cols-2 gap-2">
                         <Link
-                          href="/tramites"
+                          hidden={!canWriteServices}
+                          href={`/tramites?equipoId=${encodeURIComponent(equipo.id)}`}
                           className="inline-flex items-center justify-center px-2 py-1.5 rounded-md bg-[#edf4ff] text-[#1f6bc1] text-[11px] font-semibold hover:bg-[#dfebff]"
                         >
                           Nuevo servicio
@@ -796,6 +818,9 @@ export default function ClienteDetallePage() {
                 </div>
               </div>
 
+              <div>
+                {actionError && <Notice tone="error" className="w-full">{actionError}</Notice>}
+              </div>
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
@@ -898,6 +923,9 @@ export default function ClienteDetallePage() {
                 />
               </div>
 
+              <div>
+                {actionError && <Notice tone="error" className="w-full">{actionError}</Notice>}
+              </div>
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"

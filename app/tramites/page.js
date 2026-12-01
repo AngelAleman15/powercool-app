@@ -5,12 +5,17 @@ import { supabase } from "@/lib/supabase"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import Notice from "@/components/Notice"
+import { useAuthSession } from "@/lib/useAuthSession"
+import { canWriteModule } from "@/lib/writeAccess"
+import { describeBackendError } from "@/lib/backendErrors"
 import { formatLocalDate } from "@/lib/dates"
 import { clientLabel, equipmentLabel } from "@/lib/relations"
 import { useModalBehavior } from "@/lib/useModalBehavior"
 
 export default function Tramites() {
   const searchParams = useSearchParams()
+  const { role: accessRole, permissions: accessPermissions } = useAuthSession()
+  const canWrite = canWriteModule(accessRole, accessPermissions, "tramites")
   const [tramites, setTramites] = useState([])
   const [equipos, setEquipos] = useState([])
   const [clientes, setClientes] = useState([])
@@ -26,7 +31,6 @@ export default function Tramites() {
   const [tipoTramite, setTipoTramite] = useState("mantenimiento")
   const [editingTramite, setEditingTramite] = useState(null)
   const [estadoMenuAbierto, setEstadoMenuAbierto] = useState(null)
-  const closeEstadoMenuRef = useRef(null)
   const quickServiceOpenedRef = useRef(false)
   
   const [formData, setFormData] = useState({
@@ -59,14 +63,6 @@ export default function Tramites() {
     return () => document.removeEventListener("pointerdown", cerrarMenuEstado)
   }, [])
 
-  useEffect(() => {
-    return () => {
-      if (closeEstadoMenuRef.current) {
-        clearTimeout(closeEstadoMenuRef.current)
-      }
-    }
-  }, [])
-
   const cargarDatos = useCallback(async () => {
     setLoading(true)
     setError("")
@@ -96,12 +92,13 @@ export default function Tramites() {
 
   useEffect(() => {
     const equipoId = searchParams.get("equipoId")
-    if (quickServiceOpenedRef.current || !equipoId || loading) return
+    if (quickServiceOpenedRef.current || !equipoId || loading || !canWrite) return
 
     const equipo = equipos.find((item) => item.id === equipoId)
     if (!equipo) return
 
-    const clienteId = searchParams.get("clienteId") || equipo.cliente_id || ""
+    // El cliente sale del equipo (regla de coherencia cliente-equipo en la base).
+    const clienteId = equipo.cliente_id || searchParams.get("clienteId") || ""
     const openQuickService = window.setTimeout(() => {
       quickServiceOpenedRef.current = true
       setEditingTramite(null)
@@ -110,7 +107,7 @@ export default function Tramites() {
     }, 0)
 
     return () => window.clearTimeout(openQuickService)
-  }, [equipos, loading, searchParams])
+  }, [canWrite, equipos, loading, searchParams])
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -119,6 +116,10 @@ export default function Tramites() {
     // Limpiar equipo seleccionado si se cambia el cliente
     if (name === "cliente_id") {
       setFormData(prev => ({ ...prev, equipo_id: "" }))
+    }
+    if (name === "equipo_id") {
+      const equipo = equipos.find((item) => String(item.id) === String(value))
+      if (equipo?.cliente_id) setFormData(prev => ({ ...prev, equipo_id: value, cliente_id: equipo.cliente_id }))
     }
   }
 
@@ -141,7 +142,7 @@ export default function Tramites() {
       setShowEquipoModal(false)
       cargarDatos()
     } else {
-      setEquipoError("No se pudo crear el equipo. Revisa los datos o tus permisos e inténtalo nuevamente.")
+      setEquipoError(describeBackendError(error, { validation: "Revisa marca, modelo y cliente del equipo." }).message)
     }
     setSavingEquipo(false)
   }
@@ -156,7 +157,7 @@ export default function Tramites() {
       setNotice("Estado actualizado.")
       cargarDatos()
     } else {
-      setError("No se pudo actualizar el estado. Verifica tu conexión e inténtalo nuevamente.")
+      setError(describeBackendError(error, { fallback: "No se pudo actualizar el estado." }).message)
     }
   }
 
@@ -213,7 +214,7 @@ export default function Tramites() {
       })
       cargarDatos()
     } else {
-      setFormError("No se pudo guardar el servicio. Verifica los datos y tus permisos e inténtalo nuevamente.")
+      setFormError(describeBackendError(error, { validation: "Revisa el servicio: el equipo debe pertenecer al cliente elegido, el monto no puede ser negativo y el estado y la moneda son obligatorios." }).message)
     }
   }
 
@@ -256,22 +257,6 @@ export default function Tramites() {
     })
   }
 
-  const openEstadoMenu = (tramiteId) => {
-    if (closeEstadoMenuRef.current) {
-      clearTimeout(closeEstadoMenuRef.current)
-    }
-    setEstadoMenuAbierto(tramiteId)
-  }
-
-  const scheduleCloseEstadoMenu = (tramiteId) => {
-    if (closeEstadoMenuRef.current) {
-      clearTimeout(closeEstadoMenuRef.current)
-    }
-    closeEstadoMenuRef.current = setTimeout(() => {
-      setEstadoMenuAbierto((prev) => (prev === tramiteId ? null : prev))
-    }, 160)
-  }
-
   const getEstadoBadge = (estado, tramiteId, canChange = true) => {
     const estilos = {
       pendiente: "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200",
@@ -298,20 +283,18 @@ export default function Tramites() {
     return (
       <div
         className="relative estado-menu-wrapper"
-        onMouseEnter={() => openEstadoMenu(tramiteId)}
-        onMouseLeave={() => scheduleCloseEstadoMenu(tramiteId)}
+        onKeyDown={(event) => { if (event.key === "Escape") setEstadoMenuAbierto(null) }}
       >
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation()
-            if (closeEstadoMenuRef.current) {
-              clearTimeout(closeEstadoMenuRef.current)
-            }
             setEstadoMenuAbierto((prev) => (prev === tramiteId ? null : tramiteId))
           }}
           className={`min-h-8 px-2.5 py-1 rounded-full text-xs font-semibold ${estilos[estado]} hover:brightness-95 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2`}
-          title="Haz clic para cambiar estado"
+          title="Cambiar estado"
+          aria-haspopup="true"
+          aria-expanded={estadoMenuAbierto === tramiteId}
         >
           {textos[estado]}
         </button>
@@ -319,8 +302,6 @@ export default function Tramites() {
         {estadoMenuAbierto === tramiteId && (
           <div
             className="absolute left-0 top-full mt-1 z-30 min-w-[160px] rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10"
-            onMouseEnter={() => openEstadoMenu(tramiteId)}
-            onMouseLeave={() => scheduleCloseEstadoMenu(tramiteId)}
           >
             {Object.entries(textos).map(([estadoKey, estadoLabel]) => (
               <button
@@ -369,6 +350,7 @@ export default function Tramites() {
           </div>
           <button
             onClick={handleOpenNew}
+            hidden={!canWrite}
             className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 sm:w-auto"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -456,7 +438,7 @@ export default function Tramites() {
                               <p className="text-sm font-semibold text-slate-900 truncate">
                                 {equipmentLabel(tramite)}
                               </p>
-                              {getEstadoBadge(tramite.estado, tramite.id)}
+                              {getEstadoBadge(tramite.estado, tramite.id, canWrite)}
                               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
                                 {tramite.tipo}
                               </span>
@@ -474,6 +456,8 @@ export default function Tramites() {
                               Ver
                             </Link>
                             <button
+                              type="button"
+                              hidden={!canWrite}
                               onClick={() => handleEditTramite(tramite)}
                               className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                             >
@@ -518,7 +502,7 @@ export default function Tramites() {
                           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
                             {tramite.tipo === "mantenimiento" ? "Mantenimiento" : "Abono"}
                           </span>
-                          {getEstadoBadge(tramite.estado, tramite.id)}
+                          {getEstadoBadge(tramite.estado, tramite.id, canWrite)}
                         </div>
                         <h3 className="text-base font-semibold text-slate-950 truncate">
                           {equipmentLabel(tramite)}
@@ -565,6 +549,8 @@ export default function Tramites() {
                         Ver detalles
                       </Link>
                       <button
+                        type="button"
+                        hidden={!canWrite}
                         onClick={() => handleEditTramite(tramite)}
                         className="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >

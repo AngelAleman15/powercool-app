@@ -113,4 +113,15 @@ Búsqueda en todo el repositorio (excepto `node_modules`, `.next`, `.git`), en e
 | `components/DashboardCharts.tsx` | Ninguna | Único consumidor de `recharts` (8,2 MB en `node_modules`; no entra al bundle porque nada lo importa) | Dashboard rediseñado en `e00c1ca` | **Sí, seguro**; habilita quitar `recharts` |
 | `components/UruguayMap.tsx` | Ninguna (su `import("leaflet")` es interno) | Único consumidor de `leaflet`/`@types/leaflet`. Además `app/globals.css` importa `leaflet/dist/leaflet.css` y reglas `.leaflet-*`: **~15 KB de CSS sin comprimir que hoy se envían en todas las páginas** | El mapa de clientes usa un iframe de Google Maps, no Leaflet | **Sí, seguro**, junto con el `@import` y las reglas `.leaflet-*` |
 
-No se eliminó nada: es una baja de código que requiere autorización, y quitar `recharts`/`leaflet` cambia `package.json`/lockfile (coordinar con Codex, que actualizó dependencias).
+**Sprint 03 — eliminados** con autorización del propietario (commit `b053b48`), tras repetir la búsqueda en esta rama, `integration/sprint-02` y `codex-stabilization`: los cuatro archivos, el `@import` de `leaflet.css` y las reglas `.leaflet-*`. El CSS total del build bajó ~12 KB. Las dependencias (`recharts`, `leaflet`, `@types/leaflet`, `html2canvas`) siguen en `package.json` hasta que Codex actualice el lockfile (BR-12/BR-14). Tras la limpieza: lint 0, build OK, simuladas 22/22, real 18/18.
+
+## Sprint 03 · hallazgos con backend real
+
+| # | Severidad | Problema | Estado |
+| --- | --- | --- | --- |
+| S3-1 | P0 | Exportar PDF de un equipo fallaba siempre: `html2canvas` 1.4 no interpreta `oklch()` (Tailwind v4). En producción fallaba en silencio | Corregido: PDF con jsPDF, texto real + QR |
+| S3-2 | P1 | Cambiar el estado de un servicio desde la tarjeta no funcionaba con mouse: hover abría el menú y el clic lo cerraba | Corregido: solo clic, `aria-expanded`, Escape |
+| S3-3 | P1 | Visor veía botones de escritura que la base rechaza | Corregido: escritura = staff + módulo |
+| S3-4 | P1 | Ficha de cliente: crear equipo o editar cliente fallaba en silencio | Corregido |
+| S3-5 | P2 | Errores del backend con mensajes genéricos o técnicos | `lib/backendErrors.js` |
+| S3-6 | P3 | "Atencion", "Critico" sin tilde | Corregido |

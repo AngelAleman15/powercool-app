@@ -21,12 +21,12 @@ export default function NotificationSettings() {
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-center">
       <div>
-        <p className="font-semibold text-slate-900">Alertas del navegador <span className={`ml-2 rounded-full px-2 py-1 text-xs ${statusClass}`}>{status}</span></p>
-        <p className="mt-1 text-sm leading-6 text-slate-500">Cuando se activen, se revisarán equipos críticos, mantenimientos próximos y repuestos por debajo de su stock mínimo.</p>
+        <p className="font-semibold text-slate-900">Avisos locales <span className={`ml-2 rounded-full px-2 py-1 text-xs ${statusClass}`}>{status}</span></p>
+        <p className="mt-1 text-sm leading-6 text-slate-500">Solo funcionan mientras PowerCool está abierto en este navegador: revisan equipos críticos, mantenimientos próximos y stock bajo. No son notificaciones push.</p>
       </div>
       <div className="flex gap-2">
-        {permission === "default" && <button type="button" onClick={requestPermission} className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700">Activar alertas</button>}
-        {permission === "granted" && <button type="button" disabled={sending} onClick={testNotification} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{sending ? "Enviando…" : "Enviar prueba"}</button>}
+        {permission === "default" && <button type="button" onClick={requestPermission} className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700">Permitir avisos locales</button>}
+        {permission === "granted" && <button type="button" disabled={sending} onClick={testNotification} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{sending ? "Mostrando…" : "Probar en este dispositivo"}</button>}
       </div>
     </div>
   )

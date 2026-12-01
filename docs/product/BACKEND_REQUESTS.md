@@ -14,7 +14,10 @@ Referencia: `docs/engineering/FRONTEND_CONTRACT.md` (PR #1). Estado de integraci
 | BR-06 entorno aislado | **Abierto, bloqueante** |
 | BR-07 joins nulos | **Cerrado** del lado UI; verificar con RLS real |
 | BR-08 lint | **Cerrado** (0 errores con 16.4.6) |
-| BR-09 a BR-12 | Nuevos, abajo |
+| BR-09 a BR-12 | Sprint 02, abajo |
+| BR-04 (Sprint 03) | **Cerrado** del lado UI: panel con Reintentar/Cerrar sesión, probado con Auth real |
+| BR-13 a BR-15 | Nuevos (Sprint 03), abajo |
+| BR-12 / BR-14 | **Autorizado por el propietario.** Claude ya eliminó archivos y CSS (`b053b48`); falta que Codex quite `recharts`, `leaflet`, `@types/leaflet` y `html2canvas` de `package.json` y el lockfile |
 
 ---
 
@@ -81,3 +84,27 @@ Referencia: `docs/engineering/FRONTEND_CONTRACT.md` (PR #1). Estado de integraci
 ## BR-12 · Retiro de dependencias sin uso — requiere autorización
 
 - Si el propietario aprueba eliminar `DashboardCharts` y `UruguayMap` (ver `UI_AUDIT.md`), quitar `recharts`, `leaflet` y `@types/leaflet` de `package.json`/lockfile. Claude retira los archivos y el CSS; Codex el cambio de dependencias, para no pisar su actualización.
+
+## BR-13 · Contrato de notificaciones push — propuesta de Claude para acordar
+
+La UI (`components/PushNotificationsPanel.tsx`, `lib/pushClient.js`) ya está preparada y queda inactiva mientras `NEXT_PUBLIC_VAPID_PUBLIC_KEY` esté vacío. Propuesta, ajustable por Codex:
+
+| Pieza | Propuesta |
+| --- | --- |
+| Configuración | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (pública). La privada solo en el servidor. Su presencia es la señal de "servidor configurado" |
+| `registrar_suscripcion_push(p_endpoint text, p_p256dh text, p_auth text, p_user_agent text)` | Upsert por `(auth.uid(), endpoint)`. Valida el endpoint contra una lista de servicios push (sin SSRF). Devuelve id. Error = la UI deshace la suscripción del navegador |
+| `eliminar_suscripcion_push(p_endpoint text)` | Solo la propia. La UI no da la baja por hecha hasta que esto responde OK |
+| `obtener_preferencias_notificacion()` | Devuelve `{ mantenimientos, equipos_criticos, stock_bajo, dias_anticipacion }` del usuario |
+| `guardar_preferencias_notificacion(p_preferencias jsonb)` | Valida claves y rango de `dias_anticipacion` (0–7) |
+| Envío | Job + outbox con deduplicación; comprueba permiso de módulo y usuario activo al enviar; payload mínimo sin datos personales |
+| Confirmación | Si se agrega "Enviar prueba", que devuelva un id de envío y un estado consultable (`pendiente/entregado_al_servicio/fallido`). La UI solo mostrará "enviado" con ese estado del servidor |
+| Logout / cambio de rol | Propuesta (aún no implementada en la UI): al cerrar sesión, dar de baja la suscripción del dispositivo con `eliminar_suscripcion_push`. El servidor debe además ignorar suscripciones de usuarios que perdieron el permiso |
+
+## BR-14 · Dependencias sin uso tras Sprint 03
+
+- `html2canvas` ya no se importa (el PDF se genera con jsPDF + `qrcode`, ambos existentes). Se suma a `recharts`, `leaflet` y `@types/leaflet` (BR-12) para retirar del `package.json`/lockfile cuando se autorice la limpieza.
+
+## BR-15 · Datos de QA en el staging compartido
+
+- La suite real de Claude crea registros `QA Claude <id>` en cada corrida (clientes, equipos, servicios, repuestos, movimientos). No toca los fixtures del seed. Si molestan a otras pruebas, `npm run staging:reset && npm run staging:seed` los elimina; Claude no ejecutó reset para no interrumpir a Codex.
+- Observación: el seed ya muestra datos modificados por otras pruebas ("Cliente ficticio actualizado", repuestos "Fixture <uuid>"). Las pruebas de Claude no dependen de esos nombres.
