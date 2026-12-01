@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 // Suite funcional de Claude contra el Supabase LOCAL de Codex (docs/engineering/STAGING.md).
 // STAGING_CONFIG apunta al .staging/config.json generado por `npm run staging:seed`.
@@ -15,7 +16,8 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   timeout: 60_000,
-  reporter: [['line'], ['json', { outputFile: 'test-results/claude-staging-results.json' }]],
+  // El reporte va al test-results/ de la raíz (ignorado), no junto a esta configuración.
+  reporter: [['line'], ['json', { outputFile: resolve(process.cwd(), 'test-results/claude-staging-results.json') }]],
   use: { baseURL: 'http://127.0.0.1:43189', trace: 'retain-on-failure', acceptDownloads: true, ...devices['Desktop Chrome'] },
   webServer: {
     command: 'npm run start -- --hostname 127.0.0.1 --port 43189',
