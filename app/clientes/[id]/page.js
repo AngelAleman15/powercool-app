@@ -473,6 +473,7 @@ export default function ClienteDetallePage() {
               type="text"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
+              aria-label="Buscar equipos y servicios del cliente"
               placeholder="Buscar por marca, modelo, descripción, estado o ID..."
               className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
             />
@@ -481,6 +482,7 @@ export default function ClienteDetallePage() {
           <div>
             <label className="block text-xs font-medium text-[#5e7da3] mb-1">Tipo de equipo</label>
             <select
+              aria-label="Filtrar equipos por tipo"
               value={equipoTipoFilter}
               onChange={(e) => setEquipoTipoFilter(e.target.value)}
               className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
@@ -496,6 +498,7 @@ export default function ClienteDetallePage() {
           <div>
             <label className="block text-xs font-medium text-[#5e7da3] mb-1">Tipo de servicio</label>
             <select
+              aria-label="Filtrar servicios por tipo"
               value={tramiteTipoFilter}
               onChange={(e) => setTramiteTipoFilter(e.target.value)}
               className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
@@ -509,6 +512,7 @@ export default function ClienteDetallePage() {
           <div>
             <label className="block text-xs font-medium text-[#5e7da3] mb-1">Estado (Activos)</label>
             <select
+              aria-label="Filtrar servicios activos por estado"
               value={estadoActivoFilter}
               onChange={(e) => setEstadoActivoFilter(e.target.value)}
               className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
@@ -522,6 +526,7 @@ export default function ClienteDetallePage() {
           <div>
             <label className="block text-xs font-medium text-[#5e7da3] mb-1">Estado (Historial)</label>
             <select
+              aria-label="Filtrar historial por estado"
               value={estadoHistorialFilter}
               onChange={(e) => setEstadoHistorialFilter(e.target.value)}
               className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
