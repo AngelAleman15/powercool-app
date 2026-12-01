@@ -81,3 +81,7 @@ DB-01 se reconcilió documentalmente con las cuatro sentencias remotas originale
 ## Actualización ADR-001
 
 TENANT-01 queda cerrado por alcance oficial single-tenant; no implementar multiempresa. La migración local 20261130224751_prohibit_self_role_assignment añade defensa servidor ante cambios del rol propio (incluso admin/owner) y deniega inserción directa del perfil propio. La creación autorizada de cuentas mediante mantenimiento y la asignación a otras cuentas por administradores conservan sus controles. La prueba de registro público rechazado usa Auth real local; no acredita la configuración de signup alojada ni modifica producción.
+
+## Sprint 03
+
+Web Push agregado sin ampliar permisos de negocio: suscripciones propias ligadas a sesión real, RLS y RPC con grants explícitos, endpoints HTTPS permitidos, secretos servidor/Vault y texto genérico. Pruebas negativas contra anon/otros usuarios y worker RPC; bloqueo Auth, revocación y preferencias se comprueban antes del envío. Registro público y roles propios siguen restringidos en local. Producción conserva sus vulnerabilidades previas hasta rollout autorizado; ni single-tenant ni privatizar GitHub sustituyen RLS.

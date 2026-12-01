@@ -58,3 +58,7 @@ Auth por contraseña/magic link, refresh y logout; matriz admin/owner/técnico/v
 
 
 La migración ADR-001 es transaccional y no reasigna cuentas existentes. Permite mantenimiento confiable por roles DB postgres/service_role, no claims editables del usuario. El registro público debe estar deshabilitado también en Auth del entorno aprobado; esta decisión no modifica configuración productiva. Verificar que el frontend no ofrezca cambiar el rol propio y que administradores autorizados puedan gestionar otras cuentas.
+
+## Sprint 03 — cadena adicional
+
+Se agrega 20261201072259_web_push_delivery.sql como quinta migración local y cuarto upgrade productivo candidato, después de prohibit_self_role_assignment. No activa cron ni crea recursos remotos. Operación separada: enable-push-schedule.sql después de Vault/worker y autorización; rollback operativo: disable-push-schedule.sql + PUSH_ENABLED=false. Ver PRODUCTION_RUNBOOK.md para orden exacto, preflight, respaldo/restore soportado y recuperación. Las menciones anteriores a tres upgrades corresponden al Sprint 02.

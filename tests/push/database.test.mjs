@@ -8,7 +8,7 @@ const endpoint=()=> 'https://fcm.googleapis.com/fcm/send/'+randomUUID()
 const register=(client,url=endpoint())=>client.rpc('registrar_suscripcion_push',{p_endpoint:url,...keys,p_user_agent:'PowerCool isolated automated test'})
 async function prefs(client,values){const r=await client.rpc('guardar_preferencias_notificacion',{p_preferencias:values});assert.equal(r.error,null);return r.data}
 async function finishAllPending(){await db.query("update private.push_outbox set state='cancelado' where state in('pendiente','procesando')")}
-before(async()=>{cfg=await config();db=await database();({admin:service,anon}=await clients());({client:admin}=await login('admin'));({client:visor}=await login('visor'));await prefs(admin,{mantenimientos:false,equipos_criticos:false,stock_bajo:false});await prefs(visor,{mantenimientos:false,equipos_criticos:false,stock_bajo:false});adminSub=await register(admin);visorSub=await register(visor);assert.equal(adminSub.error,null);assert.equal(visorSub.error,null)})
+before(async()=>{cfg=await config();db=await database();({admin:service,anon}=await clients());({client:admin}=await login('admin'));({client:visor}=await login('visor'));await db.query("update private.push_outbox set created_at=now()-interval '1 minute' where user_id=$1 AND kind='prueba'",[cfg.users.admin.id]);await prefs(admin,{mantenimientos:false,equipos_criticos:false,stock_bajo:false});await prefs(visor,{mantenimientos:false,equipos_criticos:false,stock_bajo:false});adminSub=await register(admin);visorSub=await register(visor);assert.equal(adminSub.error,null);assert.equal(visorSub.error,null)})
 after(async()=>{for(const client of [admin,visor])if(client)await client.rpc('revocar_dispositivos_sesion_push');await db?.end()})
 
 test('Push subscription validation rejects anon, SSRF destinations, invalid keys and cross-user binding',async()=>{
@@ -46,11 +46,11 @@ test('Claim leases are exclusive, receipt differs from provider acceptance, and 
 })
 test('Scheduler deduplicates condition episodes and checks fresh preferences and permissions',async()=>{
  await finishAllPending();const id=randomUUID();await db.query("insert into repuestos(id,nombre,stock_actual,stock_minimo)values($1,'PRIVATE NAME MUST NOT BE PUSHED',0,1)",[id]);await prefs(admin,{stock_bajo:true});await prefs(visor,{stock_bajo:true});
- assert.equal((await service.rpc('programar_avisos_push')).error,null);const before=(await db.query("select count(*)::int n from private.push_outbox where source_id=$1",[id])).rows[0].n;assert.equal(before,1)
- await service.rpc('programar_avisos_push');assert.equal((await db.query('select count(*)::int n from private.push_outbox where source_id=$1',[id])).rows[0].n,before)
- const job=(await service.rpc('reclamar_envios_push',{p_limit:50})).data.find(j=>(j.id));assert.ok(job)
+ assert.equal((await service.rpc('programar_avisos_push')).error,null);const before=(await db.query("select count(*)::int n from private.push_outbox where source_id=$1 AND subscription_id=$2",[id,adminSub.data])).rows[0].n;assert.equal(before,1)
+ await service.rpc('programar_avisos_push');assert.equal((await db.query('select count(*)::int n from private.push_outbox where source_id=$1 AND subscription_id=$2',[id,adminSub.data])).rows[0].n,before)
+ const jobId=(await db.query('select id from private.push_outbox where source_id=$1 AND subscription_id=$2',[id,adminSub.data])).rows[0].id;const job=(await service.rpc('reclamar_envios_push',{p_limit:50})).data.find(j=>j.id===jobId);assert.ok(job)
  await prefs(admin,{stock_bajo:false});assert.equal((await service.rpc('autorizar_envio_push',{p_id:job.id,p_lease:job.lease_id})).data,false)
- await db.query('update repuestos set stock_actual=5 where id=$1',[id]);await service.rpc('programar_avisos_push');await db.query('update repuestos set stock_actual=0 where id=$1',[id]);await prefs(admin,{stock_bajo:true});await service.rpc('programar_avisos_push');assert.equal((await db.query('select count(*)::int n from private.push_outbox where source_id=$1',[id])).rows[0].n,2)
+ await db.query('update repuestos set stock_actual=5 where id=$1',[id]);await service.rpc('programar_avisos_push');await db.query('update repuestos set stock_actual=0 where id=$1',[id]);await prefs(admin,{stock_bajo:true});await service.rpc('programar_avisos_push');assert.equal((await db.query('select count(*)::int n from private.push_outbox where source_id=$1 AND subscription_id=$2',[id,adminSub.data])).rows[0].n,2)
  await prefs(admin,{stock_bajo:false});await prefs(visor,{stock_bajo:false})
 })
 test('Retry is bounded; expired providers revoke devices; logout removes session-bound subscriptions',async()=>{
@@ -63,3 +63,21 @@ test('Retry is bounded; expired providers revoke devices; logout removes session
  await service.rpc('finalizar_envio_push',{p_id:id,p_lease:retry.lease_id,p_result:'expired'});assert.ok((await db.query('select revoked_at from push_subscriptions where id=$1',[sub.data])).rows[0].revoked_at)
  const {client}=await login('visor');const device=await register(client);assert.equal(device.error,null);await client.auth.signOut({scope:'local'});assert.equal((await db.query('select count(*)::int n from push_subscriptions where id=$1',[device.data])).rows[0].n,0)
 })
+
+test('Daily maintenance schedule uses Montevideo time, deduplicates and honors completion',async()=>{
+ await finishAllPending();await prefs(admin,{mantenimientos:true,dias_anticipacion:1});const id=randomUUID();
+ await db.query("insert into tramites(id,tipo,estado,moneda,cliente_id,fecha_programada) values($1,'mantenimiento','pendiente','UYU','10000000-0000-4000-8000-000000000001',(now() at time zone 'America/Montevideo')::date+1)",[id]);
+ const day=(await db.query("select (now() at time zone 'America/Montevideo')::date::text test_day")).rows[0].test_day;
+ const schedule=async(hour)=>{const r=await service.rpc('programar_avisos_push',{p_clock:day+'T'+hour+':00:00-03:00'});assert.equal(r.error,null)};
+ await schedule('07');assert.equal((await db.query('select count(*)::int n from private.push_outbox where source_id=$1',[id])).rows[0].n,0);
+ await schedule('08');await schedule('08');assert.equal((await db.query('select count(*)::int n from private.push_outbox where source_id=$1 AND subscription_id=$2',[id,adminSub.data])).rows[0].n,1);
+ const jobs=(await service.rpc('reclamar_envios_push',{p_limit:50})).data;const jobId=(await db.query('select id from private.push_outbox where source_id=$1 AND subscription_id=$2',[id,adminSub.data])).rows[0].id;const job=jobs.find(j=>j.id===jobId);assert.ok(job);
+ await db.query("update tramites set estado='completado' where id=$1",[id]);assert.equal((await service.rpc('autorizar_envio_push',{p_id:job.id,p_lease:job.lease_id})).data,false);await prefs(admin,{mantenimientos:false});
+});
+
+test('Banned recipients and exhausted retries cannot be dispatched',async()=>{
+ await finishAllPending();const id=randomUUID();await db.query("insert into private.push_outbox(id,subscription_id,user_id,event_key,kind,module) values($1,$2,$3,$4,'prueba','dashboard')",[id,adminSub.data,cfg.users.admin.id,randomUUID()]);
+ const job=(await service.rpc('reclamar_envios_push',{p_limit:50})).data.find(j=>j.id===id);assert.ok(job);
+ try{await db.query("update auth.users set banned_until=now()+interval '1 hour' where id=$1",[cfg.users.admin.id]);assert.equal((await service.rpc('autorizar_envio_push',{p_id:id,p_lease:job.lease_id})).data,false)}finally{await db.query('update auth.users set banned_until=null where id=$1',[cfg.users.admin.id])}
+ await db.query("update private.push_outbox set attempts=5,lease_until=now()-interval '1 second' where id=$1",[id]);await service.rpc('reclamar_envios_push');assert.equal((await admin.rpc('obtener_envio_push',{p_id:id})).data.estado,'fallido');
+});
