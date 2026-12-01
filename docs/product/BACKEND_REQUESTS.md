@@ -17,6 +17,7 @@ Referencia: `docs/engineering/FRONTEND_CONTRACT.md` (PR #1). Estado de integraci
 | BR-09 a BR-12 | Sprint 02, abajo |
 | BR-04 (Sprint 03) | **Cerrado** del lado UI: panel con Reintentar/Cerrar sesión, probado con Auth real |
 | BR-13 a BR-15 | Nuevos (Sprint 03), abajo |
+| BR-12 / BR-14 | **Autorizado por el propietario.** Claude ya eliminó archivos y CSS (`b053b48`); falta que Codex quite `recharts`, `leaflet`, `@types/leaflet` y `html2canvas` de `package.json` y el lockfile |
 
 ---
 

@@ -16,9 +16,9 @@
 
 ### Decisiones pendientes
 
-1. **Eliminar los cuatro archivos sin uso** (+ CSS de Leaflet). Preparado; espera autorización explícita del propietario.
+1. ~~Eliminar los cuatro archivos sin uso~~ — **hecho** con autorización del propietario (`b053b48`); falta que Codex retire las dependencias.
 2. **Contrato push (BR-13):** nombres de RPC, preferencias y qué cuenta como "entregado".
-3. **`html2canvas`** quedó sin uso tras el arreglo del PDF: retirarlo junto con `recharts`/`leaflet` (Codex, BR-14).
+3. **Dependencias sin uso** (`recharts`, `leaflet`, `@types/leaflet`, `html2canvas`): retirarlas de `package.json`/lockfile (Codex, BR-12/BR-14).
 
 ### Bloqueos
 

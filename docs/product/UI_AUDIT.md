@@ -113,7 +113,7 @@ Búsqueda en todo el repositorio (excepto `node_modules`, `.next`, `.git`), en e
 | `components/DashboardCharts.tsx` | Ninguna | Único consumidor de `recharts` (8,2 MB en `node_modules`; no entra al bundle porque nada lo importa) | Dashboard rediseñado en `e00c1ca` | **Sí, seguro**; habilita quitar `recharts` |
 | `components/UruguayMap.tsx` | Ninguna (su `import("leaflet")` es interno) | Único consumidor de `leaflet`/`@types/leaflet`. Además `app/globals.css` importa `leaflet/dist/leaflet.css` y reglas `.leaflet-*`: **~15 KB de CSS sin comprimir que hoy se envían en todas las páginas** | El mapa de clientes usa un iframe de Google Maps, no Leaflet | **Sí, seguro**, junto con el `@import` y las reglas `.leaflet-*` |
 
-No se eliminó nada: es una baja de código que requiere autorización, y quitar `recharts`/`leaflet` cambia `package.json`/lockfile (coordinar con Codex, que actualizó dependencias).
+**Sprint 03 — eliminados** con autorización del propietario (commit `b053b48`), tras repetir la búsqueda en esta rama, `integration/sprint-02` y `codex-stabilization`: los cuatro archivos, el `@import` de `leaflet.css` y las reglas `.leaflet-*`. El CSS total del build bajó ~12 KB. Las dependencias (`recharts`, `leaflet`, `@types/leaflet`, `html2canvas`) siguen en `package.json` hasta que Codex actualice el lockfile (BR-12/BR-14). Tras la limpieza: lint 0, build OK, simuladas 22/22, real 18/18.
 
 ## Sprint 03 · hallazgos con backend real
 

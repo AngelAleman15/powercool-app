@@ -56,6 +56,8 @@
 
 Las resoluciones 360/390/768/1280/1440/1920 siguen cubiertas por la suite simulada (Sprint 02).
 
+**Tras eliminar el código sin uso (`b053b48`):** lint 0, tsc OK, `npm test` 17/17, simuladas 22/22, real 18/18, sobre el mismo merge de integración.
+
 ---
 
 ## Sprint 02 · 2026-11-30
