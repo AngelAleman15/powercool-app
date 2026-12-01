@@ -5,7 +5,33 @@ import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { supabase } from "@/lib/supabase"
 import QRCodeComponent from "@/components/QRCodeComponent"
+import LoadErrorState from "@/components/LoadErrorState"
+import { useAuthSession } from "@/lib/useAuthSession"
+import { canWriteModule } from "@/lib/writeAccess"
+import { describeBackendError } from "@/lib/backendErrors"
+import Notice from "@/components/Notice"
 import { CIUDADES_URUGUAY } from "@/lib/uruguayCities"
+
+async function fetchClienteDetalle(clienteId) {
+  const [clienteRes, equiposResOrdered, tramitesResOrdered] = await Promise.all([
+    supabase.from("clientes").select("*").eq("id", clienteId).single(),
+    supabase.from("equipos").select("*").eq("cliente_id", clienteId).order("created_at", { ascending: false }),
+    supabase.from("tramites").select("*, equipos(marca, modelo)").eq("cliente_id", clienteId).order("created_at", { ascending: false }),
+  ])
+
+  if (clienteRes.error && clienteRes.error.code !== "PGRST116") return { status: "error" }
+  if (!clienteRes.data) return { status: "missing" }
+
+  // Compatibilidad con esquemas viejos sin created_at en equipos/tramites.
+  const equiposRes = equiposResOrdered.error
+    ? await supabase.from("equipos").select("*").eq("cliente_id", clienteId)
+    : equiposResOrdered
+  const tramitesRes = tramitesResOrdered.error
+    ? await supabase.from("tramites").select("*, equipos(marca, modelo)").eq("cliente_id", clienteId)
+    : tramitesResOrdered
+
+  return { status: "ok", cliente: clienteRes.data, equipos: equiposRes.data || [], tramites: tramitesRes.data || [] }
+}
 
 export default function ClienteDetallePage() {
   const params = useParams()
@@ -13,7 +39,13 @@ export default function ClienteDetallePage() {
 
   const clienteId = Array.isArray(params.id) ? params.id[0] : params.id
 
+  const { role: accessRole, permissions: accessPermissions } = useAuthSession()
+  const canWrite = canWriteModule(accessRole, accessPermissions, "clientes")
+  const canWriteServices = canWriteModule(accessRole, accessPermissions, "tramites")
+  const canWriteEquipment = canWriteModule(accessRole, accessPermissions, "equipos")
+  const [actionError, setActionError] = useState("")
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [cliente, setCliente] = useState(null)
   const [equipos, setEquipos] = useState([])
   const [tramites, setTramites] = useState([])
@@ -146,60 +178,37 @@ export default function ClienteDetallePage() {
       .slice(0, 8)
   }, [formData.ciudad])
 
-  const cargarDatos = useCallback(async () => {
-    setLoading(true)
-
-    try {
-      const [clienteRes, equiposResOrdered, tramitesResOrdered] = await Promise.all([
-        supabase.from("clientes").select("*").eq("id", clienteId).single(),
-        supabase.from("equipos").select("*").eq("cliente_id", clienteId).order("created_at", { ascending: false }),
-        supabase
-          .from("tramites")
-          .select("*, equipos(marca, modelo)")
-          .eq("cliente_id", clienteId)
-          .order("created_at", { ascending: false }),
-      ])
-
-      if (!clienteRes.data) {
+  // Todos los setState ocurren en callbacks de la promesa (react-hooks/set-state-in-effect).
+  const cargarDatos = useCallback(() => fetchClienteDetalle(clienteId)
+    .then((result) => {
+      if (result.status === "error") {
+        setLoadFailed(true)
+        return
+      }
+      if (result.status === "missing") {
         router.push("/clientes")
         return
       }
-
-      let equiposRes = equiposResOrdered
-      if (equiposResOrdered.error) {
-        // Compatibilidad con esquemas viejos sin created_at en equipos.
-        equiposRes = await supabase.from("equipos").select("*").eq("cliente_id", clienteId)
-      }
-
-      let tramitesRes = tramitesResOrdered
-      if (tramitesResOrdered.error) {
-        // Compatibilidad con esquemas viejos sin created_at en tramites.
-        tramitesRes = await supabase
-          .from("tramites")
-          .select("*, equipos(marca, modelo)")
-          .eq("cliente_id", clienteId)
-      }
-
-      setCliente(clienteRes.data)
-      setEquipos(equiposRes.data || [])
-      setTramites(tramitesRes.data || [])
-
+      const { cliente: data, equipos: equiposData, tramites: tramitesData } = result
+      setLoadFailed(false)
+      setCliente(data)
+      setEquipos(equiposData)
+      setTramites(tramitesData)
       setFormData({
-        nombre: clienteRes.data.nombre || "",
-        email: clienteRes.data.email || "",
-        telefono: clienteRes.data.telefono || "",
-        direccion: clienteRes.data.direccion || "",
-        ciudad: clienteRes.data.ciudad || "",
-        latitud: clienteRes.data.latitud ?? "",
-        longitud: clienteRes.data.longitud ?? "",
+        nombre: data.nombre || "",
+        email: data.email || "",
+        telefono: data.telefono || "",
+        direccion: data.direccion || "",
+        ciudad: data.ciudad || "",
+        latitud: data.latitud ?? "",
+        longitud: data.longitud ?? "",
       })
-    } catch (error) {
+    })
+    .catch((error) => {
       console.error("Error cargando detalle del cliente:", error)
-      router.push("/clientes")
-    } finally {
-      setLoading(false)
-    }
-  }, [clienteId, router])
+      setLoadFailed(true)
+    })
+    .finally(() => setLoading(false)), [clienteId, router])
 
   useEffect(() => {
     if (!clienteId) return
@@ -307,7 +316,9 @@ export default function ClienteDetallePage() {
   const handleCreateEquipo = async (e) => {
     e.preventDefault()
 
+    setActionError("")
     if (!equipoFormData.marca.trim() || !equipoFormData.modelo.trim()) {
+      setActionError("Marca y modelo son obligatorios.")
       return
     }
 
@@ -326,16 +337,19 @@ export default function ClienteDetallePage() {
 
     setSavingEquipo(false)
 
-    if (!error) {
-      setShowEquipoModal(false)
-      resetEquipoForm()
-      await cargarDatos()
+    if (error) {
+      setActionError(describeBackendError(error, { validation: "Revisa los datos del equipo." }).message)
+      return
     }
+    setShowEquipoModal(false)
+    resetEquipoForm()
+    await cargarDatos()
   }
 
   const handleUpdateClient = async (e) => {
     e.preventDefault()
 
+    setActionError("")
     setSaving(true)
 
     const { error } = await supabase
@@ -353,10 +367,12 @@ export default function ClienteDetallePage() {
 
     setSaving(false)
 
-    if (!error) {
-      setShowEditModal(false)
-      await cargarDatos()
+    if (error) {
+      setActionError(describeBackendError(error, { validation: "Revisa los datos del cliente." }).message)
+      return
     }
+    setShowEditModal(false)
+    await cargarDatos()
   }
 
   if (loading) {
@@ -367,6 +383,7 @@ export default function ClienteDetallePage() {
     )
   }
 
+  if (!cliente && loadFailed) return <LoadErrorState title="No se pudo cargar el cliente" description="Revisa tu conexión o tus permisos e inténtalo nuevamente." backHref="/clientes" backLabel="Volver a clientes" onRetry={() => { setLoading(true); setLoadFailed(false); void cargarDatos() }} />
   if (!cliente) return null
 
   return (
@@ -389,6 +406,8 @@ export default function ClienteDetallePage() {
         </div>
 
         <button
+          type="button"
+          hidden={!canWrite}
           onClick={() => setShowEditModal(true)}
           className="px-4 py-2 rounded-md bg-[#1f6bc1] text-white text-sm font-semibold hover:bg-[#19599f]"
         >
@@ -408,8 +427,8 @@ export default function ClienteDetallePage() {
             <p className="py-1 border-b border-[#dbe6f4]"><span className="font-semibold">Latitud:</span> {cliente.latitud ?? "No definida"}</p>
             <p className="py-1 border-b border-[#dbe6f4]"><span className="font-semibold">Longitud:</span> {cliente.longitud ?? "No definida"}</p>
             <p className="py-1 border-b border-[#dbe6f4]"><span className="font-semibold">Equipos:</span> {equipos.length}</p>
-            <p className="py-1 border-b border-[#dbe6f4]"><span className="font-semibold">Trámites activos:</span> {tramitesActivos.length}</p>
-            <p className="py-1"><span className="font-semibold">Trámites en historial:</span> {tramitesHistorial.length}</p>
+            <p className="py-1 border-b border-[#dbe6f4]"><span className="font-semibold">Servicios activos:</span> {tramitesActivos.length}</p>
+            <p className="py-1"><span className="font-semibold">Servicios en historial:</span> {tramitesHistorial.length}</p>
           </div>
         </section>
 
@@ -454,6 +473,7 @@ export default function ClienteDetallePage() {
               type="text"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
+              aria-label="Buscar equipos y servicios del cliente"
               placeholder="Buscar por marca, modelo, descripción, estado o ID..."
               className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
             />
@@ -462,6 +482,7 @@ export default function ClienteDetallePage() {
           <div>
             <label className="block text-xs font-medium text-[#5e7da3] mb-1">Tipo de equipo</label>
             <select
+              aria-label="Filtrar equipos por tipo"
               value={equipoTipoFilter}
               onChange={(e) => setEquipoTipoFilter(e.target.value)}
               className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
@@ -475,8 +496,9 @@ export default function ClienteDetallePage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#5e7da3] mb-1">Tipo de trámite</label>
+            <label className="block text-xs font-medium text-[#5e7da3] mb-1">Tipo de servicio</label>
             <select
+              aria-label="Filtrar servicios por tipo"
               value={tramiteTipoFilter}
               onChange={(e) => setTramiteTipoFilter(e.target.value)}
               className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
@@ -490,6 +512,7 @@ export default function ClienteDetallePage() {
           <div>
             <label className="block text-xs font-medium text-[#5e7da3] mb-1">Estado (Activos)</label>
             <select
+              aria-label="Filtrar servicios activos por estado"
               value={estadoActivoFilter}
               onChange={(e) => setEstadoActivoFilter(e.target.value)}
               className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
@@ -503,6 +526,7 @@ export default function ClienteDetallePage() {
           <div>
             <label className="block text-xs font-medium text-[#5e7da3] mb-1">Estado (Historial)</label>
             <select
+              aria-label="Filtrar historial por estado"
               value={estadoHistorialFilter}
               onChange={(e) => setEstadoHistorialFilter(e.target.value)}
               className="w-full px-3 py-2 bg-white border border-[#cad8ea] rounded-md text-[#2a4f7d] text-sm focus:outline-none focus:ring-2 focus:ring-[#8caad0]"
@@ -519,7 +543,10 @@ export default function ClienteDetallePage() {
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-xl font-bold text-[#2a4d7a]">Equipos del Cliente ({equiposFiltrados.length}/{equipos.length})</h2>
           <button
+            type="button"
+            hidden={!canWriteEquipment}
             onClick={() => {
+              setActionError("")
               resetEquipoForm()
               setShowEquipoModal(true)
             }}
@@ -575,10 +602,11 @@ export default function ClienteDetallePage() {
                       </Link>
                       <div className="grid grid-cols-2 gap-2">
                         <Link
-                          href="/tramites"
+                          hidden={!canWriteServices}
+                          href={`/tramites?equipoId=${encodeURIComponent(equipo.id)}`}
                           className="inline-flex items-center justify-center px-2 py-1.5 rounded-md bg-[#edf4ff] text-[#1f6bc1] text-[11px] font-semibold hover:bg-[#dfebff]"
                         >
-                          Nuevo trámite
+                          Nuevo servicio
                         </Link>
                         <button
                           type="button"
@@ -595,7 +623,7 @@ export default function ClienteDetallePage() {
 
                       <div className="rounded-md border border-[#e3edf8] bg-[#f8fbff] px-2.5 py-2">
                         <p className="text-[11px] text-[#5f7fa6]">
-                          <span className="font-semibold">Próximo mantenimiento/trámite:</span> {maintStats.proximoLabel}
+                          <span className="font-semibold">Próximo mantenimiento/servicio:</span> {maintStats.proximoLabel}
                         </p>
                         <p className="text-[11px] text-[#5f7fa6] mt-1">
                           <span className="font-semibold">Última revisión/mantenimiento:</span> {maintStats.ultimoLabel}
@@ -619,9 +647,9 @@ export default function ClienteDetallePage() {
 
       <section className="grid grid-cols-1 xl:grid-cols-2 gap-3">
         <div className="rounded-md border border-[#d3dfef] bg-[#f9fbff] p-4 shadow-[0_6px_16px_rgba(50,89,141,.1)]">
-          <h2 className="text-lg font-bold text-[#2a4d7a] mb-3">Trámites Activos ({tramitesActivosFiltrados.length}/{tramitesActivos.length})</h2>
+          <h2 className="text-lg font-bold text-[#2a4d7a] mb-3">Servicios Activos ({tramitesActivosFiltrados.length}/{tramitesActivos.length})</h2>
           {tramitesActivosFiltrados.length === 0 ? (
-            <p className="text-[#8ca0bc]">No hay trámites activos.</p>
+            <p className="text-[#8ca0bc]">No hay servicios activos.</p>
           ) : (
             <div className="space-y-2">
               {tramitesActivosFiltrados.map((tramite) => (
@@ -635,7 +663,7 @@ export default function ClienteDetallePage() {
                   <p className="text-xs text-[#59779f] mt-1">{tramite.descripcion || "Sin descripción"}</p>
                   <p className="text-xs text-[#6f87a8] mt-1">Equipo: {tramite.equipos?.marca || "-"} {tramite.equipos?.modelo || ""}</p>
                   <Link href={`/tramites/${tramite.id}`} className="inline-block mt-2 text-xs font-semibold text-[#1f6bc1] hover:text-[#19599f]">
-                    Ver trámite
+                    Ver servicio
                   </Link>
                 </div>
               ))}
@@ -646,7 +674,7 @@ export default function ClienteDetallePage() {
         <div className="rounded-md border border-[#d3dfef] bg-[#f9fbff] p-4 shadow-[0_6px_16px_rgba(50,89,141,.1)]">
           <h2 className="text-lg font-bold text-[#2a4d7a] mb-3">Historial ({tramitesHistorialFiltrados.length}/{tramitesHistorial.length})</h2>
           {tramitesHistorialFiltrados.length === 0 ? (
-            <p className="text-[#8ca0bc]">No hay trámites en historial.</p>
+            <p className="text-[#8ca0bc]">No hay servicios en historial.</p>
           ) : (
             <div className="space-y-2">
               {tramitesHistorialFiltrados.map((tramite) => (
@@ -660,7 +688,7 @@ export default function ClienteDetallePage() {
                   <p className="text-xs text-[#59779f] mt-1">{tramite.descripcion || "Sin descripción"}</p>
                   <p className="text-xs text-[#6f87a8] mt-1">Equipo: {tramite.equipos?.marca || "-"} {tramite.equipos?.modelo || ""}</p>
                   <Link href={`/tramites/${tramite.id}`} className="inline-block mt-2 text-xs font-semibold text-[#1f6bc1] hover:text-[#19599f]">
-                    Ver trámite
+                    Ver servicio
                   </Link>
                 </div>
               ))}
@@ -795,6 +823,9 @@ export default function ClienteDetallePage() {
                 </div>
               </div>
 
+              <div>
+                {actionError && <Notice tone="error" className="w-full">{actionError}</Notice>}
+              </div>
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
@@ -897,6 +928,9 @@ export default function ClienteDetallePage() {
                 />
               </div>
 
+              <div>
+                {actionError && <Notice tone="error" className="w-full">{actionError}</Notice>}
+              </div>
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"

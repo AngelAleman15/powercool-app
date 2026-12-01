@@ -1,24 +1,32 @@
 "use client"
 
-import { useCallback, useEffect, useState, useRef } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase"
-import jsPDF from "jspdf"
-import html2canvas from "html2canvas"
 import QRCodeComponent from "@/components/QRCodeComponent"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
+import { useModalBehavior } from "@/lib/useModalBehavior"
+import LoadErrorState from "@/components/LoadErrorState"
+import { useAuthSession } from "@/lib/useAuthSession"
+import { canWriteModule } from "@/lib/writeAccess"
+
+const ESTADO_OPERATIVO_LABEL = { operativo: "Operativo", atencion: "Requiere atención", mantenimiento: "En mantenimiento", critico: "Fuera de servicio" }
 
 export default function EquipoPage({ params }) {
+  const { role: accessRole, permissions: accessPermissions } = useAuthSession()
+  const canWrite = canWriteModule(accessRole, accessPermissions, "tramites")
 
   const [equipo, setEquipo] = useState(null)
   const [historial, setHistorial] = useState([])
   const [loading, setLoading] = useState(true)
   const [showExportModal, setShowExportModal] = useState(false)
   const [incluirHistorial, setIncluirHistorial] = useState(true)
+  const [exporting, setExporting] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [exportError, setExportError] = useState("")
+  useModalBehavior(showExportModal, () => setShowExportModal(false))
   const searchParams = useSearchParams()
 
-  const fichaRef = useRef()
-  const historialRef = useRef()
 
   const clienteIdFromQuery = searchParams.get("clienteId")
   const fromCliente = searchParams.get("from") === "cliente"
@@ -30,12 +38,13 @@ export default function EquipoPage({ params }) {
     setLoading(true)
     const { id } = await params
 
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("equipos")
       .select("*, clientes(*)")
       .eq("id", id)
-      .single()
+      .maybeSingle()
 
+    setLoadFailed(Boolean(error))
     setEquipo(data)
 
     if (data?.id) {
@@ -62,39 +71,20 @@ export default function EquipoPage({ params }) {
   }, [cargarEquipo])
 
   const exportarPDF = async (conHistorial) => {
-    const elementosACapturar = [fichaRef.current]
-    
-    if (conHistorial && historialRef.current) {
-      elementosACapturar.push(historialRef.current)
-    }
-
-    const pdf = new jsPDF()
-    let yOffset = 10
-
-    for (let i = 0; i < elementosACapturar.length; i++) {
-      const elemento = elementosACapturar[i]
-      
-      const canvas = await html2canvas(elemento, {
-        backgroundColor: '#f8fbff',
-        scale: 2
-      })
-
-      const imgData = canvas.toDataURL("image/png")
-      const imgWidth = 190
-      const imgHeight = (canvas.height * imgWidth) / canvas.width
-
-      if (i > 0 && yOffset + imgHeight > 280) {
-        pdf.addPage()
-        yOffset = 10
-      }
-
-      pdf.addImage(imgData, "PNG", 10, yOffset, imgWidth, imgHeight)
-      yOffset += imgHeight + 10
-    }
-
-    const nombreArchivo = `equipo-${equipo.marca}-${equipo.modelo}${conHistorial ? '-completo' : ''}.pdf`
+    setExportError("")
+    setExporting(true)
+    try {
+    const { buildEquipmentPdf } = await import("@/lib/equipmentPdf")
+    const pdf = await buildEquipmentPdf({ equipo, historial, includeHistory: conHistorial, origin: window.location.origin, estadoOperativo: ESTADO_OPERATIVO_LABEL[equipo.estado_operativo || "operativo"] || "Sin estado" })
+    const nombreArchivo = `equipo-${equipo.marca || "equipo"}-${equipo.modelo || ""}${conHistorial ? "-completo" : ""}.pdf`.replace(/[^\w.-]+/g, "-")
     pdf.save(nombreArchivo)
     setShowExportModal(false)
+    } catch (error) {
+      console.error("No se pudo generar el PDF", error)
+      setExportError("No se pudo generar el PDF. Inténtalo nuevamente.")
+    } finally {
+      setExporting(false)
+    }
   }
 
   const getEstadoVisual = (estado) => {
@@ -136,6 +126,10 @@ export default function EquipoPage({ params }) {
     )
   }
 
+  if (!equipo && loadFailed) {
+    return <LoadErrorState title="No se pudo cargar el equipo" description="Revisa tu conexión o tus permisos e inténtalo nuevamente." backHref={backHref} backLabel={backLabel} onRetry={() => void cargarEquipo()} />
+  }
+
   if (!equipo) {
     return (
       <div className="flex items-center justify-center min-h-screen text-[#3f5f87]">
@@ -143,7 +137,7 @@ export default function EquipoPage({ params }) {
           <svg className="mx-auto h-10 w-10 text-[#87a1c0] mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          <h3 className="text-base font-semibold text-[#2a4d7a] mb-2">Equipo no encontrado</h3>
+          <h1 className="text-base font-semibold text-[#2a4d7a] mb-2">Equipo no encontrado</h1><p className="mb-3 text-sm text-slate-500">Puede haber sido eliminado o el código QR es antiguo.</p>
           <Link href="/equipos" className="text-sm text-[#4b6f98] hover:text-[#1f6bc1] transition-colors">
             Volver a equipos
           </Link>
@@ -176,7 +170,6 @@ export default function EquipoPage({ params }) {
         {/* Main Info Card */}
         <div className="lg:col-span-2">
           <div
-            ref={fichaRef}
             className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_12px_32px_rgba(15,23,42,.05)] sm:p-6"
           >
 
@@ -208,12 +201,13 @@ export default function EquipoPage({ params }) {
                     </span>
                   </div>
                   <div className="flex w-full flex-wrap gap-2 md:w-auto md:justify-end">
-                    <Link href={`/tramites?equipoId=${encodeURIComponent(equipo.id)}&clienteId=${encodeURIComponent(equipo.cliente_id || "")}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700 sm:flex-none">
+                    <Link hidden={!canWrite} href={`/tramites?equipoId=${encodeURIComponent(equipo.id)}&clienteId=${encodeURIComponent(equipo.cliente_id || "")}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700 sm:flex-none">
                       <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
                       Registrar servicio
                     </Link>
                     <button
-                      onClick={() => setShowExportModal(true)}
+                      type="button"
+                      onClick={() => { setExportError(""); setShowExportModal(true) }}
                       className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                     >
                       <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
@@ -259,13 +253,16 @@ export default function EquipoPage({ params }) {
             </div>
 
             {/* Client Info */}
+            {!equipo.clientes && equipo.cliente_id && (
+              <p className="mb-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">El cliente asignado no está disponible para tu rol.</p>
+            )}
             {equipo.clientes && (
               <div className="bg-white rounded-xl p-4 border border-[#dbe6f4] mb-6">
                 <div className="flex items-center gap-2 mb-3">
                   <svg className="w-5 h-5 text-[#1f6bc1]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
-                  <h3 className="text-lg font-bold text-[#2a4d7a]">Cliente</h3>
+                  <h2 className="text-lg font-bold text-[#2a4d7a]">Cliente</h2>
                 </div>
                 <div className="space-y-2">
                   <p className="text-[#2a4d7a] text-base font-semibold">{equipo.clientes.nombre}</p>
@@ -300,14 +297,13 @@ export default function EquipoPage({ params }) {
 
             {/* Maintenance History */}
             <div 
-              ref={historialRef}
               className="bg-white rounded-xl p-4 border border-[#dbe6f4]"
             >
               <div className="flex items-center gap-2 mb-2">
                 <svg className="w-5 h-5 text-[#1f6bc1]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
                 </svg>
-                <h3 className="text-lg font-bold text-[#2a4d7a]">Historial de Mantenimiento</h3>
+                <h2 className="text-lg font-bold text-[#2a4d7a]">Historial de servicios</h2>
               </div>
               {historial.length === 0 ? (
                 <p className="text-sm text-[#8ca0bc]">Sin historial registrado</p>
@@ -325,8 +321,8 @@ export default function EquipoPage({ params }) {
 
                         <div className="rounded-md border border-[#dbe6f4] bg-[#f8fbff] px-3 py-2">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs text-[#2a4d7a] uppercase tracking-wide">{item.tipo}</p>
-                            <span className="text-[10px] text-[#6f87a8]">{new Date(item.created_at).toLocaleDateString("es-UY")}</span>
+                            <Link href={`/tramites/${item.id}`} className="text-xs font-semibold uppercase tracking-wide text-[#2a4d7a] hover:text-blue-700">{item.tipo === "abono" ? "Abono" : "Mantenimiento"}</Link>
+                            <span className="text-[11px] text-[#6f87a8]">{new Date(item.created_at).toLocaleDateString("es-UY")}</span>
                           </div>
                           <p className="text-xs mt-1">
                             <span className={`inline-flex px-2 py-0.5 rounded-full font-semibold ${estadoVisual.badge}`}>
@@ -349,7 +345,7 @@ export default function EquipoPage({ params }) {
         <div className="lg:col-span-1">
           <div className="sticky top-16 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_12px_32px_rgba(15,23,42,.05)]">
             <div className="rounded-lg border border-[#d8e5f5] bg-white px-3 py-2 mb-3">
-              <h3 className="text-base font-bold text-[#2a4d7a]">Tarjeta de Acceso QR</h3>
+              <h2 className="text-base font-bold text-[#2a4d7a]">Código QR del equipo</h2>
               <p className="text-[11px] text-[#6f87a8]">Escanea para abrir la ficha del equipo</p>
             </div>
 
@@ -361,13 +357,15 @@ export default function EquipoPage({ params }) {
 
       {/* Export Options Modal */}
       {showExportModal && (
-        <div className="fixed inset-0 bg-[#142947]/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white border border-[#cfdced] rounded-xl p-6 max-w-md w-full shadow-[0_14px_24px_rgba(29,66,116,.25)]">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-0 sm:items-center sm:p-4" onMouseDown={() => setShowExportModal(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="export-title" onMouseDown={(event) => event.stopPropagation()} className="w-full max-w-md rounded-t-xl border border-slate-200 bg-white p-6 shadow-[var(--pc-shadow-float)] sm:rounded-xl">
             <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold text-[#224a78]">Opciones de Exportación</h2>
+              <h2 id="export-title" className="text-xl font-bold text-slate-950">Exportar ficha en PDF</h2>
               <button
+                type="button"
+                aria-label="Cerrar"
                 onClick={() => setShowExportModal(false)}
-                className="text-[#6f87a8] hover:text-[#224a78] transition-colors"
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -388,24 +386,28 @@ export default function EquipoPage({ params }) {
                   className="w-4 h-4 rounded border-[#c6d8ef] text-[#1f6bc1] focus:ring-2 focus:ring-[#8ba9cf]"
                 />
                 <div>
-                  <p className="text-sm font-medium text-[#2a4d7a]">Incluir Historial de Mantenimiento</p>
+                  <p className="text-sm font-medium text-[#2a4d7a]">Incluir historial de mantenimiento</p>
                   <p className="text-xs text-[#6f87a8]">Agrega el historial completo al PDF</p>
                 </div>
               </label>
             </div>
 
+            {exportError && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{exportError}</p>}
             <div className="flex gap-3">
               <button
+                type="button"
                 onClick={() => setShowExportModal(false)}
                 className="flex-1 px-4 py-2 bg-white border border-[#cad8ea] text-[#48688f] rounded-lg text-sm font-semibold hover:bg-[#f2f7ff] transition-all"
               >
                 Cancelar
               </button>
               <button
+                type="button"
+                disabled={exporting}
                 onClick={() => exportarPDF(incluirHistorial)}
-                className="flex-1 px-4 py-2 bg-[#1f6bc1] text-white rounded-lg text-sm font-semibold hover:bg-[#19599f] transition-all"
+                className="min-h-11 flex-1 px-4 py-2 bg-[#1f6bc1] text-white rounded-lg text-sm font-semibold hover:bg-[#19599f] transition-all disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Exportar PDF
+                {exporting ? "Generando…" : "Exportar PDF"}
               </button>
             </div>
           </div>

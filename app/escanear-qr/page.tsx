@@ -42,6 +42,23 @@ function readRecentScans() {
   }
 }
 
+async function toPaddedCanvas(file: File) {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.max(1, 800 / Math.max(bitmap.width, bitmap.height))
+  const padding = 48
+  const canvas = document.createElement("canvas")
+  canvas.width = Math.round(bitmap.width * scale) + padding * 2
+  canvas.height = Math.round(bitmap.height * scale) + padding * 2
+  const context = canvas.getContext("2d")
+  if (!context) throw new Error("canvas")
+  context.fillStyle = "#fff"
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.imageSmoothingEnabled = false
+  context.drawImage(bitmap, padding, padding, bitmap.width * scale, bitmap.height * scale)
+  bitmap.close()
+  return canvas
+}
+
 export default function EscanearQrPage() {
   const router = useRouter()
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -49,6 +66,8 @@ export default function EscanearQrPage() {
   const frameRef = useRef<number | null>(null)
   const zxingControlsRef = useRef<{ stop: () => void } | null>(null)
   const verifyingRef = useRef(false)
+  // Evita procesar la misma lectura una y otra vez mientras el código sigue frente a la cámara.
+  const lastReadRef = useRef<{ value: string; at: number } | null>(null)
   const [state, setState] = useState<"idle" | "scanning" | "unsupported" | "error">("idle")
   const [message, setMessage] = useState("Activa la cámara para escanear un código QR generado por PowerCool.")
   const [recentScans, setRecentScans] = useState<ScanHistoryItem[]>(readRecentScans)
@@ -62,17 +81,20 @@ export default function EscanearQrPage() {
     streamRef.current = null
   }, [])
 
-  const handleValue = useCallback(async (rawValue: string) => {
-    if (verifyingRef.current) return
+  const handleValue = useCallback(async (rawValue: string): Promise<boolean> => {
+    if (verifyingRef.current) return false
+    const now = Date.now()
+    if (lastReadRef.current && lastReadRef.current.value === rawValue && now - lastReadRef.current.at < 2500) return false
+    lastReadRef.current = { value: rawValue, at: now }
     const destination = getPowerCoolEquipmentUrl(rawValue)
     if (!destination) {
       setMessage("Este código no fue generado por PowerCool o no corresponde a un equipo.")
-      return
+      return false
     }
     const equipmentId = decodeURIComponent(destination.split("/")[2]?.split("?")[0] || "")
     if (!equipmentId) {
       setMessage("El código QR no contiene un identificador de equipo válido.")
-      return
+      return false
     }
     verifyingRef.current = true
     setMessage("Verificando el equipo…")
@@ -80,11 +102,12 @@ export default function EscanearQrPage() {
     verifyingRef.current = false
     if (error) {
       setMessage("No pudimos verificar el equipo. Revisa tu conexión e inténtalo nuevamente.")
-      return
+      return false
     }
     if (!data) {
-      setMessage("Este código pertenece a un equipo que ya no está disponible.")
-      return
+      // Con RLS no se distingue "no existe" de "sin permiso de lectura".
+      setMessage("Este equipo no existe o tu rol no tiene acceso a él.")
+      return false
     }
     stopScanner()
     setRecentScans((currentScans) => {
@@ -94,6 +117,7 @@ export default function EscanearQrPage() {
     })
     setMessage("Código verificado. Abriendo la ficha del equipo…")
     router.push(destination)
+    return true
   }, [router, stopScanner])
 
   const startScanner = useCallback(async () => {
@@ -128,24 +152,30 @@ export default function EscanearQrPage() {
         if (!videoRef.current || streamRef.current !== stream) return
         try {
           const codes = await detector.detect(videoRef.current)
-          if (codes[0]?.rawValue) {
-            handleValue(codes[0].rawValue)
-            return
-          }
+          if (codes[0]?.rawValue && await handleValue(codes[0].rawValue)) return
         } catch {
           // El siguiente frame reintenta; algunos navegadores fallan mientras el video inicia.
         }
         frameRef.current = requestAnimationFrame(scan)
       }
       frameRef.current = requestAnimationFrame(scan)
-    } catch {
+    } catch (error) {
+      stopScanner()
       setState("error")
-      setMessage("No pudimos acceder a la cámara. Revisa los permisos del navegador e inténtalo otra vez.")
+      const name = (error as { name?: string })?.name
+      setMessage(name === "NotAllowedError" || name === "SecurityError"
+        ? "El permiso de cámara está bloqueado. Habilítalo en la configuración del sitio del navegador o usa «Leer una imagen»."
+        : name === "NotFoundError" || name === "OverconstrainedError"
+          ? "No se encontró ninguna cámara en este dispositivo. Usa «Leer una imagen» con una foto del código."
+          : name === "NotReadableError"
+            ? "La cámara está siendo usada por otra aplicación. Ciérrala e inténtalo otra vez."
+            : "No pudimos acceder a la cámara. Inténtalo otra vez o usa «Leer una imagen».")
     }
-  }, [handleValue])
+  }, [handleValue, stopScanner])
 
   const readFile = useCallback(async (file?: File) => {
     if (!file) return
+    lastReadRef.current = null
     const BarcodeDetector = getDetector()
     try {
       if (BarcodeDetector) {
@@ -161,7 +191,14 @@ export default function EscanearQrPage() {
         const reader = new BrowserQRCodeReader()
         const imageUrl = URL.createObjectURL(file)
         try {
-          handleValue((await reader.decodeFromImageUrl(imageUrl)).getText())
+          let text = ""
+          try {
+            text = (await reader.decodeFromImageUrl(imageUrl)).getText()
+          } catch {
+            // Segundo intento: imagen ampliada con margen blanco (mejora fotos chicas o recortadas al borde).
+            text = reader.decodeFromCanvas(await toPaddedCanvas(file)).getText()
+          }
+          handleValue(text)
         } finally {
           URL.revokeObjectURL(imageUrl)
         }

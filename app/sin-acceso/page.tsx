@@ -1,4 +1,5 @@
 import Link from "next/link"
+import SwitchSessionButton from "@/components/SwitchSessionButton"
 
 export default function SinAccesoPage() {
   return (
@@ -9,7 +10,7 @@ export default function SinAccesoPage() {
         </div>
         <h1 className="mt-5 text-2xl font-semibold tracking-[-.03em] text-slate-950">Sin acceso</h1>
         <p className="mt-2 text-sm leading-6 text-slate-500">
-          Tu rol no tiene permisos para ver esta pantalla.
+          Tu rol no tiene permisos para ver esta pantalla. Si lo necesitas, pide acceso a un administrador.
         </p>
 
         <div className="mt-7 flex flex-col justify-center gap-2.5 sm:flex-row">
@@ -19,12 +20,7 @@ export default function SinAccesoPage() {
           >
             Ir al inicio
           </Link>
-          <Link
-            href="/auth"
-            className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-100"
-          >
-            Cambiar sesión
-          </Link>
+          <SwitchSessionButton className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-100 disabled:opacity-60" />
         </div>
       </div>
     </div>

@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
 
 :root {
   --pc-canvas: #f7f8fb;
@@ -30,24 +29,27 @@ body {
   overflow-x: hidden;
   background: var(--pc-canvas);
   color: var(--pc-text);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
+/* En capa base: fuera de capa, `font: inherit` anulaba utilidades como text-xs en botones y campos. */
+@layer base {
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
 
-button:not(:disabled) {
-  transition-duration: 160ms;
-  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
-  transition-timing-function: ease-out;
-}
+  button:not(:disabled) {
+    transition-duration: 160ms;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-timing-function: ease-out;
+  }
 
-button:not(:disabled):active {
-  transform: scale(.99);
+  button:not(:disabled):active {
+    transform: scale(.99);
+  }
 }
 
 :focus-visible {
@@ -141,11 +143,3 @@ button:not(:disabled):active {
 .calendar-shell .rbc-toolbar button:hover { background: #eff6ff; }
 .calendar-shell .rbc-toolbar button.rbc-active { background: #1264d5; color: #fff; }
 .calendar-shell .rbc-event { border-radius: 0.25rem; box-shadow: none; font-weight: 600; }
-
-.leaflet-container { font-family: inherit; z-index: 0; }
-.leaflet-pane,
-.leaflet-top,
-.leaflet-bottom { z-index: 10; }
-.leaflet-control-zoom a { color: #244a78; }
-.leaflet-popup-content-wrapper,
-.leaflet-popup-tip { background: #f6f9ff; color: #244a78; }
