@@ -34,7 +34,7 @@ export default function LocalNotifications() {
         if ('Notification' in window && Notification.permission === 'granted') {
           pending.forEach(r => {
             new Notification('PowerCool - Recordatorio', {
-              body: r.message,
+              body: 'Hay avisos pendientes. Abre PowerCool para revisarlos.',
               icon: '/icon-512.png',
               badge: '/icon-192.png',
               tag: r.id

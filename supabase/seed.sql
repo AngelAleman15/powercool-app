@@ -1,0 +1,1 @@
+-- Fictitious business fixtures are created by scripts/staging-seed.mjs after Auth users.

@@ -1,3 +1,11 @@
+-- BASELINE HISTÓRICO: usar únicamente en base nueva de desarrollo/pruebas.
+-- Ejecutar después supabase/proposals/stabilization.sql para completar seguridad.
+-- NO ejecutar este setup sobre producción: puede restablecer permisos configurados.
+-- Baseline de equipos para instalaciones vacías (no modifica tablas existentes).
+CREATE TABLE IF NOT EXISTS public.equipos (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), modelo text, marca text,
+  ubicacion text, fecha_instalacion date
+);
 -- Script SQL para configurar las tablas necesarias en Supabase
 -- Ejecuta este script en tu panel de Supabase (SQL Editor)
 
@@ -14,6 +22,11 @@ CREATE TABLE IF NOT EXISTS clientes (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc', NOW()),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc', NOW())
 );
+
+ALTER TABLE public.clientes ADD COLUMN IF NOT EXISTS contacto text;
+ALTER TABLE public.clientes ADD COLUMN IF NOT EXISTS rut text;
+ALTER TABLE public.clientes ADD COLUMN IF NOT EXISTS estado text NOT NULL DEFAULT 'activo'
+  CHECK (estado IN ('activo','inactivo','suspendido'));
 
 -- Asegura coordenadas en clientes para mapas sin geocoding en cliente.
 DO $$

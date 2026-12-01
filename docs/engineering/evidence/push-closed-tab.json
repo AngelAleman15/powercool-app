@@ -1,0 +1,20 @@
+{
+  "platform": "Windows installed Chrome",
+  "tabClosed": true,
+  "providerAccepted": true,
+  "received": true,
+  "displayed": true,
+  "syntheticPush": false,
+  "dispatchHTTP": 200,
+  "dispatch": {
+    "accepted": 1,
+    "retry": 0,
+    "expired": 0,
+    "failed": 0,
+    "cancelled": 0
+  },
+  "state": "recibido_en_dispositivo",
+  "closedDuringReceipt": true,
+  "deviceRevocation": true,
+  "result": "received_and_displayed"
+}

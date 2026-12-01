@@ -6,32 +6,53 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "test:db": "node --test tests/database.test.mjs",
+    "test:e2e": "playwright test",
+    "staging:seed": "node scripts/staging/seed.mjs",
+    "test:staging": "node --test --test-concurrency=1 tests/staging/*.test.mjs",
+    "test:staging:browser": "playwright test --config playwright.staging.config.mjs",
+    "staging:start": "node scripts/staging/cli.mjs start",
+    "staging:reset": "node scripts/staging/cli.mjs reset",
+    "staging:status": "node scripts/staging/cli.mjs status",
+    "staging:stop": "node scripts/staging/cli.mjs stop",
+    "test:push": "node --test tests/push/*.test.mjs",
+    "staging:push:setup": "node scripts/staging/push-setup.mjs",
+    "staging:push:enable": "node scripts/staging/push-schedule.mjs enable",
+    "staging:push:disable": "node scripts/staging/push-schedule.mjs disable",
+    "test:push:closed-tab": "node scripts/push/closed-tab-proof.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.99.0",
+    "@supabase/supabase-js": "2.120.0",
     "@zxing/browser": "^0.2.1",
     "date-fns": "^4.1.0",
-    "html2canvas": "^1.4.1",
-    "jspdf": "^4.2.0",
-    "leaflet": "^1.9.4",
-    "next": "16.1.6",
+    "jspdf": "4.2.1",
+    "next": "16.4.6",
     "qrcode": "^1.5.4",
     "react": "19.2.3",
     "react-big-calendar": "^1.19.4",
     "react-dom": "19.2.3",
-    "recharts": "^3.8.0"
+    "web-push": "4.0.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "^4",
-    "@types/leaflet": "^1.9.21",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "3.6.4",
     "eslint": "^9",
-    "eslint-config-next": "16.1.6",
-    "sharp": "^0.34.5",
+    "eslint-config-next": "16.4.6",
+    "pg": "8.16.3",
+    "sharp": "0.35.6",
+    "supabase": "3.4.0",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=22.18.0"
   }
 }

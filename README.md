@@ -5,7 +5,7 @@ Aplicacion web para la gestion operativa de clientes, equipos, tramites de mante
 ## Estado Actual
 
 - Stack actualizado a Next.js 16 + React 19 + TypeScript.
-- Lint en estado limpio (sin errores ni warnings al momento de esta actualizacion).
+- Estabilización en curso: seis incidencias de lint del frontend pendientes de integración. Ver `docs/engineering/TEST_REPORT.md`.
 - UI unificada en estilo claro para modulos principales.
 - Soporte PWA activo (manifest + service worker).
 
@@ -20,7 +20,7 @@ Aplicacion web para la gestion operativa de clientes, equipos, tramites de mante
 
 ## Stack Tecnologico Real
 
-- Framework: Next.js 16.1.6 (App Router)
+- Framework: Next.js 16.4.6 (App Router)
 - UI: React 19.2.3 + React DOM 19.2.3
 - Lenguaje: TypeScript (con soporte de archivos JS heredados)
 - Estilos: Tailwind CSS v4
@@ -31,7 +31,7 @@ Aplicacion web para la gestion operativa de clientes, equipos, tramites de mante
 
 ## Requisitos
 
-- Node.js 20+
+- Node.js 24 recomendado (`.nvmrc`); mínimo 22.18 para el ejecutor de pruebas TypeScript.
 - npm 10+
 
 ## Variables de Entorno
@@ -39,8 +39,9 @@ Aplicacion web para la gestion operativa de clientes, equipos, tramites de mante
 Crea un archivo `.env.local` con:
 
 ```bash
-NEXT_PUBLIC_SUPABASE_URL=tu-url-de-supabase
+NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
+NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
 ## Desarrollo Local
@@ -48,7 +49,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
 ```bash
 git clone https://github.com/AngelAleman15/powercool-app.git
 cd powercool-app
-npm install
+npm ci
 npm run dev
 ```
 
@@ -67,10 +68,18 @@ npm run lint   # ESLint
 
 Este proyecto usa Supabase.
 
-1. Crear proyecto en Supabase.
-2. Ir a SQL Editor.
-3. Ejecutar el contenido de `supabase-setup.sql`.
-4. Configurar credenciales en `.env.local`.
+Para una base nueva de desarrollo: seguir [Supabase staging](docs/engineering/STAGING.md).
+La cadena en `supabase/migrations` y los comandos `staging:start`, `staging:status`
+y `staging:seed` preparan un entorno local con cuatro roles y datos ficticios.
+Configurar la URL y la clave pública en `.env.local`. Nunca usar `service_role`
+ni `sb_secret_` en variables `NEXT_PUBLIC_`.
+En producción, `NEXT_PUBLIC_APP_URL` debe coincidir con el dominio autorizado de Auth.
+
+No ejecutar el setup sobre producción: restablece permisos por defecto. La propuesta
+SQL requiere revisión, ensayo en staging y autorización humana antes de producción.
+Las cuatro migraciones remotas se preservan en `supabase/history` y se reconciliaron
+en el baseline local. La aplicación futura se detalla en el [plan de migraciones](docs/engineering/MIGRATION_PLAN.md).
+Consultar [auditoría](docs/engineering/AUDIT.md) y [pruebas](docs/engineering/TEST_REPORT.md).
 
 Tablas de negocio principales:
 
@@ -84,9 +93,9 @@ Tablas de negocio principales:
 
 - RLS esta habilitado en la base de datos.
 - Auth por magic link esta integrado con perfiles y roles (`admin`, `tecnico`, `visor`).
-- Las escrituras de datos de negocio quedan restringidas a usuarios staff mediante RLS.
-- Los cambios de rol estan bloqueados para usuarios no admin desde la base de datos.
-- Para entorno productivo multiempresa, el siguiente endurecimiento recomendado es agregar tenant/empresa a las politicas RLS.
+- La auditoría detectó brechas en permisos por módulo, inserción de perfiles y autorización de la RPC de inventario en producción.
+- La corrección SQL está preparada y probada aisladamente; requiere aprobación antes de aplicarse a producción. No se considera cerrada por existir en esta rama.
+- Arquitectura privada single-tenant para una única empresa, confirmada en [ADR-001](docs/architecture/ADR-001-single-tenant.md). Sin registro público, organizaciones ni tenants; permisos por roles y módulos aplicados en Supabase mediante RLS.
 
 ## Arquitectura (Resumen)
 
@@ -105,7 +114,7 @@ Tablas de negocio principales:
 
 ## Siguiente Sprint Recomendado
 
-1. Tenant/empresa en RLS si el sistema se vende a mas de una organizacion.
+1. Verificar el cierre de registro público y la autorización RLS en el entorno aprobado, según ADR-001.
 2. Inventario transaccional unido a tramites (consumo por OT, kardex, auditoria).
 3. Auditoria de cambios en entidades criticas.
 4. Refactor de pantallas grandes en componentes reutilizables.

@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
+import { validateDeploymentTarget } from "./lib/deploymentSafety";
+
+validateDeploymentTarget(process.env.VERCEL_ENV, process.env.NEXT_PUBLIC_SUPABASE_URL);
 
 const nextConfig: NextConfig = {
   async headers() {
+    const supabaseOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co").origin
     const isProduction = process.env.NODE_ENV === "production"
     const scriptSource = isProduction ? "'self' 'unsafe-inline'" : "'self' 'unsafe-inline' 'unsafe-eval'"
     const contentSecurityPolicy = [
@@ -10,7 +14,7 @@ const nextConfig: NextConfig = {
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
-      "connect-src 'self' https://*.supabase.co",
+      `connect-src 'self' https://*.supabase.co wss://*.supabase.co ${supabaseOrigin}`,
       "frame-src 'self' https://www.google.com https://maps.google.com",
       "object-src 'none'",
       "base-uri 'self'",

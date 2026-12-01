@@ -1,0 +1,43 @@
+{
+  "fastTests": {
+    "passed": 17,
+    "failed": 0
+  },
+  "supabaseTests": {
+    "passed": 16,
+    "failed": 0
+  },
+  "integratedBrowser": {
+    "passed": 8,
+    "failed": 0,
+    "roles": [
+      "admin",
+      "owner",
+      "tecnico",
+      "visor"
+    ],
+    "devices": [
+      "desktop Chromium",
+      "iPhone 13 emulation Chromium"
+    ]
+  },
+  "typecheck": "passed",
+  "integrationBuild": "passed",
+  "integrationLint": {
+    "passed": true,
+    "errors": 0,
+    "files": 0,
+    "claudeCommit": "eb403c8"
+  },
+  "productionWrites": 0,
+  "productionPreflight": {
+    "invalidTypes": 0,
+    "invalidStates": 0,
+    "negativeAmounts": 0,
+    "invalidCurrencies": 0,
+    "mismatchedClients": 0
+  },
+  "remoteResourcesCreated": 0,
+  "architectureDecision": "ADR-001 accepted: private single-tenant, no public signup or self-assigned roles",
+  "backendStandaloneLint": "Frontend base: six findings; fixes supplied by PR #2 and verified in integration"
+}

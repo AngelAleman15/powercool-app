@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
 
 :root {
   --pc-canvas: #f7f8fb;
@@ -141,11 +140,3 @@ button:not(:disabled):active {
 .calendar-shell .rbc-toolbar button:hover { background: #eff6ff; }
 .calendar-shell .rbc-toolbar button.rbc-active { background: #1264d5; color: #fff; }
 .calendar-shell .rbc-event { border-radius: 0.25rem; box-shadow: none; font-weight: 600; }
-
-.leaflet-container { font-family: inherit; z-index: 0; }
-.leaflet-pane,
-.leaflet-top,
-.leaflet-bottom { z-index: 10; }
-.leaflet-control-zoom a { color: #244a78; }
-.leaflet-popup-content-wrapper,
-.leaflet-popup-tip { background: #f6f9ff; color: #244a78; }
