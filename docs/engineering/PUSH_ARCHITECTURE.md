@@ -52,3 +52,17 @@ No se garantiza recepción con proceso del navegador forzado a cerrar, dispositi
 ## Operación pendiente
 
 Definir retención de outbox, suscripciones revocadas y logs (sin borrar idempotencia de inventario). Monitorear cola pendiente, leases vencidos, errores VAPID y diferencia aceptado/recibido; no publicar endpoints/tokens en logs. Las pruebas automatizadas cubren autorización, deduplicación, horario, reintentos, expiración y recepción; no sustituyen aceptación en los dispositivos del propietario.
+
+### Arranque reproducible del worker local en WSL
+
+Después de staging:start/status/seed y staging:push:setup, desde el checkout Windows ejecutar `node scripts/staging/build-push-worker.mjs`. En Ubuntu/WSL donde corre el Docker de STAGING.md, ejecutar lo siguiente (ajustar la ruta al checkout real; usar solo archivos locales ignorados):
+
+```bash
+TASK_ROOT='/mnt/c/Users/agust/.codex/worktrees/powercool-stabilization/New project 2'
+docker run --detach --name powercool-push-worker --network host \
+  --env-file "${TASK_ROOT}/.staging/push.env.local" \
+  --volume "${TASK_ROOT}:/workspace:ro" --workdir /workspace \
+  node:24-alpine node scripts/push/local-worker.mjs
+```
+
+Si ya existe, `docker restart powercool-push-worker` vuelve a cargar el núcleo compilado; al cambiar env-file hay que recrear únicamente ese contenedor de worker, preservando Supabase. Esperar a que el listener esté listo antes de la primera invocación. Desde Windows, `npm run staging:push:enable`; desactivar con `npm run staging:push:disable`. El cron mantiene el trabajo en PostgreSQL; si el endpoint todavía arranca, la siguiente ejecución vuelve a intentarlo. No exportar el listener local a Internet. La prueba closed-tab usa además Next en 43200 con las mismas variables locales y compila el checkout integrado, nunca master/productivo.

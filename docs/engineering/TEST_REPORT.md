@@ -63,3 +63,7 @@ Con Node 24, ejecutar npm ci, npm test y npm run typecheck. Para build/E2E local
 ## Sprint 02
 
 El informe vigente de pruebas Supabase real, integración, concurrencia y recuperación está en [SPRINT_02_REPORT.md](SPRINT_02_REPORT.md). Los resultados anteriores se conservan como historial y no sustituyen esa actualización. Staging local y ejecución: [STAGING.md](STAGING.md); aplicación futura y rollback: [MIGRATION_PLAN.md](MIGRATION_PLAN.md).
+
+## Sprint 03 — resultados finales
+
+Cadena local completa de cinco migraciones reconstruida y seed ficticio cargado. Rápidas 19/19; Supabase real 16/16; push real DB 9/9; navegador Codex real 8/8; funcional Claude real 18/18; UI/Auth simulados 22 correctos y 16 omitidos por diseño, sin fallos. Lint, TypeScript y build pasan en integration/sprint-03. npm audit completo: cero vulnerabilidades. Evidencia de recepción real FCM/Chrome Windows con todas las pestañas PowerCool cerradas y revocación UI confirmada en evidence/push-closed-tab.json. Ver SPRINT_03_REPORT.md para alcance y limitaciones; no equivale a validación productiva ni lectura humana.
