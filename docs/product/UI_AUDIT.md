@@ -125,3 +125,21 @@ Búsqueda en todo el repositorio (excepto `node_modules`, `.next`, `.git`), en e
 | S3-4 | P1 | Ficha de cliente: crear equipo o editar cliente fallaba en silencio | Corregido |
 | S3-5 | P2 | Errores del backend con mensajes genéricos o técnicos | `lib/backendErrors.js` |
 | S3-6 | P3 | "Atencion", "Critico" sin tilde | Corregido |
+
+## Validación final · hallazgos (2026-12-01)
+
+| # | Severidad | Problema | Estado |
+| --- | --- | --- | --- |
+| F-1 | P1 | La importación CSV separaba siempre por `,` **y** `;`: una dirección con `;` se partía en columnas | Corregido: separador detectado |
+| F-2 | P1 | Importación sin control de duplicados, tamaño ni codificación de Excel, y un único insert sin detalle de fallos | Corregido: revisión previa, límites, Windows-1252, informe por fila |
+| F-3 | P2 | El CSV exportado no se abría bien en Excel (sin BOM) y era vulnerable a inyección de fórmulas | Corregido |
+| F-4 | P1 | Errores de Supabase Auth mostrados en inglés ("Signups not allowed for otp") | Corregido |
+| F-5 | P2 | Textos para el usuario mencionaban "Supabase" | Corregido |
+| F-6 | P1 | Alertas de mantenimiento con fecha en UTC (un día antes en Uruguay) | Corregido |
+| F-7 | P1 | Escape descartaba formularios de cliente y servicio a medio cargar | Corregido |
+| F-8 | P2 | Escáner: mismo mensaje para permiso bloqueado, sin cámara y cámara ocupada; con BarcodeDetector, un código inválido detenía el escaneo | Corregido |
+| F-9 | P2 | Lectura de QR desde imagen intermitente en Windows | Corregido (segundo intento) |
+| F-10 | P2 | Ficha de cliente: búsqueda y 4 filtros sin etiqueta accesible | Corregido |
+| F-11 | P3 | `LocalNotifications`: banner de recordatorios que nada crea | Documentado; retirarlo requiere autorización |
+
+Sin hallazgos en: referencias a ClimaControl, textos provisionales, botones sin función, `undefined`/`NaN`/`Invalid Date` visibles, desbordes y accesos incorrectos por rol (auditoría automática de 4 roles × 2 tamaños).

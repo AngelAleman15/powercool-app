@@ -17,6 +17,8 @@ Referencia: `docs/engineering/FRONTEND_CONTRACT.md` (PR #1). Estado de integraci
 | BR-09 a BR-12 | Sprint 02, abajo |
 | BR-04 (Sprint 03) | **Cerrado** del lado UI: panel con Reintentar/Cerrar sesión, probado con Auth real |
 | BR-13 a BR-15 | Nuevos (Sprint 03), abajo |
+| BR-13 (2026-12-01) | Ampliado: dispositivos y estado del envío de prueba. UI lista y probada sin servidor; espera contrato definitivo |
+| BR-16 | Commits para incorporar a la próxima integración, abajo |
 | BR-12 / BR-14 | **Autorizado por el propietario.** Claude ya eliminó archivos y CSS (`b053b48`); falta que Codex quite `recharts`, `leaflet`, `@types/leaflet` y `html2canvas` de `package.json` y el lockfile |
 
 ---
@@ -108,3 +110,34 @@ La UI (`components/PushNotificationsPanel.tsx`, `lib/pushClient.js`) ya está pr
 
 - La suite real de Claude crea registros `QA Claude <id>` en cada corrida (clientes, equipos, servicios, repuestos, movimientos). No toca los fixtures del seed. Si molestan a otras pruebas, `npm run staging:reset && npm run staging:seed` los elimina; Claude no ejecutó reset para no interrumpir a Codex.
 - Observación: el seed ya muestra datos modificados por otras pruebas ("Cliente ficticio actualizado", repuestos "Fixture <uuid>"). Las pruebas de Claude no dependen de esos nombres.
+
+## BR-13 · Ampliación (2026-12-01): dispositivos y prueba
+
+La UI (`lib/pushClient.js`, `components/PushNotificationsPanel.tsx`) ya consume, si existen:
+
+| RPC | Entrada | Salida esperada | Uso en la UI |
+| --- | --- | --- | --- |
+| `listar_dispositivos_push()` | — | `[{ id, endpoint, user_agent, created_at, last_used_at }]` solo del usuario actual | Lista "Dispositivos con notificaciones", marca "Este dispositivo" comparando `endpoint` |
+| `eliminar_suscripcion_push(p_endpoint)` | endpoint | OK / error | "Quitar" un dispositivo o desactivar este |
+| `enviar_push_prueba()` | — | `uuid` o `{ id }` del envío | "Enviar prueba"; solo para el propio usuario; limitar frecuencia en el servidor |
+| `estado_envio_push(p_id)` | id | `{ estado: 'pendiente' \| 'enviado' \| 'fallido' \| 'expirado', detalle }` | Se consulta cada 2 s mientras esté `pendiente`. La UI muestra exactamente ese estado y aclara que "enviado" no garantiza que el dispositivo lo muestre |
+
+Si Codex prefiere otros nombres o formas, basta con ajustar `PUSH_RPC` y los mapeos en `lib/pushClient.js`; el panel no depende de los nombres.
+
+## BR-16 · Commits de Claude para incorporar (2026-12-01)
+
+Rama `feature/claude-ui-audit`, desde `76e3b3a` (ya conocido):
+
+| Commit | Contenido |
+| --- | --- |
+| `670ee7c` | Importación CSV con revisión y fallos parciales; exportación compatible con Excel; `tests/client-csv.test.mjs` (entra en `npm test`) |
+| `b4b59d6` | Escáner QR: mensajes por causa, lecturas repetidas, RLS; specs reales de CSV/PDF/QR y cámara virtual |
+| `3703369` | Errores de Auth en español; alertas con fecha local |
+| `4f38cef` | Spec de auditoría de 4 roles |
+| `4d1994a` | Etiquetas accesibles en la ficha de cliente |
+| `76df71e` | Escape no descarta formularios con cambios |
+| `82b2ab0` | Segundo intento al leer QR desde imagen |
+| `f6c56c9` | Push: dispositivos y prueba confirmada por el servidor |
+| (siguiente) | Documentación final de producto |
+
+Incorporar la rama completa hasta el último commit publicado (`git log 76e3b3a..origin/feature/claude-ui-audit`).

@@ -1,5 +1,19 @@
 # Progreso — Producto y UX
 
+## Validación final · 2026-12-01
+
+### Hecho
+- **CSV:** importación reconstruida (`lib/clientCsv.js`) con revisión previa, sin sobrescrituras, informe de fallos parciales y exportación compatible con Excel. 12 pruebas unitarias y 8 reales.
+- **PDF:** verificado contenido, QR y descarga con backend real.
+- **QR:** escáner con mensajes por causa (permiso, sin cámara, cámara ocupada), sin lecturas repetidas, segundo intento al leer imágenes. 9 pruebas, incluida una cámara virtual.
+- **Auditoría de 4 roles** en escritorio y móvil, más correcciones: errores de autenticación en español, sin mención del proveedor, alertas con fecha local, campos etiquetados y formularios que no se pierden con Escape.
+- **Push:** interfaz completa según la propuesta BR-13 (activar y desactivar, estado real, dispositivos, preferencias y prueba confirmada por el servidor). Se mantiene inactiva sin servidor.
+- **Entrega:** `FINAL_ACCEPTANCE.md`, `USER_GUIDE.md`, `MANUAL_TEST_CHECKLIST.md`.
+
+### Bloqueos
+- **Push con app cerrada:** falta el backend de Codex.
+- **Pruebas manuales:** la lista tiene 10 pendientes.
+
 ## Sprint 03 · 2026-11-30
 
 ### Hecho

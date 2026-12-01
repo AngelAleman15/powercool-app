@@ -1,5 +1,49 @@
 # Informe de pruebas — frontend
 
+## Validación final · 2026-12-01
+
+Base: `integration/sprint-02` (Codex) + `feature/claude-ui-audit`, en el worktree local `integration/claude-codex`. Real = Supabase local de Codex. Resumen y veredicto en `FINAL_ACCEPTANCE.md`.
+
+| Suite | Tipo | Resultado |
+| --- | --- | --- |
+| `eslint .` / `tsc --noEmit` / `next build` | Estática | 0 / OK / OK |
+| `npm test` (Codex 17 + `client-csv.test.mjs` 12) | Unitaria | 29/29 |
+| `auth.spec.mjs` + `ui.spec.mjs` | Simulada | 22/22 |
+| `tests/staging/claude/*.spec.mjs` | **Real** | **46/46** |
+| Codex `compatibility.spec.mjs` | **Real** | **8/8** |
+
+### Nuevas pruebas de esta etapa
+
+| Flujo | Resultado | Tipo |
+| --- | --- | --- |
+| CSV de Excel: `;`, Windows-1252, tildes y ñ | PASS | Real |
+| CSV: reimportar no duplica ni modifica | PASS | Real |
+| CSV: vacío, binario, sin columna nombre, mayor a 1 MB | PASS | Real |
+| CSV: filas inválidas y repetidas con número de fila | PASS | Real |
+| CSV: fallo parcial del servidor (una fila rechazada) | PASS | Real + rechazo inyectado |
+| CSV: permiso denegado por el servidor | PASS | Real + `42501` inyectado |
+| CSV: roles sin módulo de clientes | PASS | Real |
+| CSV: exportación coherente (BOM, columnas, filas filtradas, `;` entre comillas) | PASS | Real |
+| CSV: decodificación, separadores, límites, inyección de fórmulas, ida y vuelta | PASS | Unitaria (12) |
+| PDF: nombre, `%PDF`, textos de la ficha, imagen QR | PASS | Real |
+| PDF: legibilidad e impresión | Pendiente | Manual |
+| QR desde imagen: válido (2 veces, sin duplicar recientes) | PASS | Real |
+| QR: de otro sitio, texto plano, imagen sin QR | PASS | Real |
+| QR: equipo inexistente | PASS | Real |
+| QR: rol sin permiso de equipos (permiso revocado y restaurado en la prueba) | PASS | Real |
+| QR: cámara virtual Chromium con un QR en vivo; navega una sola vez y apaga la cámara | PASS | Real (cámara virtual) |
+| QR: permiso de cámara denegado | PASS | Simulada (error del navegador inyectado) |
+| QR: dispositivo sin cámara | PASS | Simulada (error del navegador inyectado) |
+| QR: cámara física del celular | Pendiente | Manual |
+| Auditoría 4 roles × 1280/390: accesos según rol, sin errores JS, sin textos inválidos, sin desbordes, controles con nombre y campos con etiqueta | PASS (tras corregir 5 campos sin etiqueta) | Real |
+| Formularios: Escape no descarta, Cancelar sí | PASS | Real |
+| Doble clic en "Crear cliente" crea un solo registro | PASS | Real |
+| Push: activar, dispositivos, prueba | BLOCKED | Sin backend |
+
+**Intermitencia encontrada:** la lectura de QR desde imagen falló 1 de ~6 veces en Windows (sin `BarcodeDetector`, ZXing en un solo intento). Corregido con un segundo intento sobre una copia ampliada; después, 4/4 en repetición forzada y 46/46 en la corrida final.
+
+---
+
 ## Sprint 03 · 2026-11-30 · validación funcional real
 
 **Entorno real:** Supabase local de Codex (Docker/WSL: PostgreSQL 17, GoTrue, PostgREST, Kong, Mailpit; API en `127.0.0.1:55421`), sembrado con `npm run staging:seed`. No se reinició ni se resembró; se usó tal cual estaba. Credenciales leídas en tiempo de ejecución desde el `.staging/config.json` de Codex (ignorado), nunca copiadas al repositorio ni a esta documentación.
