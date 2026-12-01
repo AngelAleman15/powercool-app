@@ -26,6 +26,8 @@ export default function Tramites() {
   const [savingTramite, setSavingTramite] = useState(false)
   const [savingEquipo, setSavingEquipo] = useState(false)
   const [notice, setNotice] = useState("")
+  const [formTouched, setFormTouched] = useState(false)
+  const [unsavedWarning, setUnsavedWarning] = useState(false)
   const [showModal, setShowModal] = useState(false)
   const [showEquipoModal, setShowEquipoModal] = useState(false)
   const [tipoTramite, setTipoTramite] = useState("mantenimiento")
@@ -111,6 +113,8 @@ export default function Tramites() {
 
   const handleChange = (e) => {
     const { name, value } = e.target
+    setFormTouched(true)
+    setUnsavedWarning(false)
     setFormData({ ...formData, [name]: value })
     
     // Limpiar equipo seleccionado si se cambia el cliente
@@ -221,6 +225,8 @@ export default function Tramites() {
   const handleEditTramite = (tramite) => {
     setEditingTramite(tramite.id)
     setFormError("")
+    setFormTouched(false)
+    setUnsavedWarning(false)
     setFormData({
       tipo: tramite.tipo,
       equipo_id: tramite.equipo_id || "",
@@ -237,12 +243,16 @@ export default function Tramites() {
   const handleOpenNew = () => {
     setEditingTramite(null)
     setFormError("")
+    setFormTouched(false)
+    setUnsavedWarning(false)
     setFormData((current) => ({ ...current, tipo: tipoTramite === "abono" ? "abono" : "mantenimiento" }))
     setShowModal(true)
   }
 
   const handleCloseModal = () => {
     setFormError("")
+    setFormTouched(false)
+    setUnsavedWarning(false)
     setShowModal(false)
     setEditingTramite(null)
     setFormData({
@@ -327,7 +337,8 @@ export default function Tramites() {
     )
   }
 
-  useModalBehavior(showModal && !showEquipoModal, handleCloseModal)
+  // Escape no descarta lo escrito: solo «Cancelar» o la X lo hacen.
+  useModalBehavior(showModal && !showEquipoModal, () => (formTouched ? setUnsavedWarning(true) : handleCloseModal()))
   useModalBehavior(showEquipoModal, () => setShowEquipoModal(false))
 
   const tramitesActivos = tramites.filter(
@@ -745,6 +756,7 @@ export default function Tramites() {
                 </select>
               </div>
 
+{unsavedWarning && <Notice tone="warning">Tienes cambios sin guardar. Usa «Cancelar» para descartarlos o guarda el formulario.</Notice>}
               {formError && <Notice tone="error">{formError}</Notice>}
               <div className="flex gap-3 pt-2">
                 <button

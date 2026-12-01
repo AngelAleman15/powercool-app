@@ -50,6 +50,8 @@ export default function Clientes() {
   const [bulkMessage, setBulkMessage] = useState("")
   const [bulkError, setBulkError] = useState("")
   const [importReview, setImportReview] = useState(null)
+  const [formTouched, setFormTouched] = useState(false)
+  const [unsavedWarning, setUnsavedWarning] = useState(false)
   const [importReport, setImportReport] = useState(null)
   const [editingId, setEditingId] = useState(null)
   const [showCitySuggestions, setShowCitySuggestions] = useState(false)
@@ -274,6 +276,8 @@ export default function Clientes() {
   }
 
   const handleChange = (e) => {
+    setFormTouched(true)
+    setUnsavedWarning(false)
     setFormData({ ...formData, [e.target.name]: e.target.value })
   }
 
@@ -289,6 +293,8 @@ export default function Clientes() {
 
   const handleEdit = (cliente) => {
     setEditingId(cliente.id)
+    setFormTouched(false)
+    setUnsavedWarning(false)
     setFormData({
       nombre: cliente.nombre || "",
       email: cliente.email || "",
@@ -302,6 +308,8 @@ export default function Clientes() {
   }
 
   const handleCloseModal = () => {
+    setFormTouched(false)
+    setUnsavedWarning(false)
     setShowModal(false)
     setEditingId(null)
     setFormData({ nombre: "", email: "", telefono: "", direccion: "", ciudad: "", latitud: "", longitud: "" })
@@ -365,7 +373,8 @@ export default function Clientes() {
     setShowMantenimientosModal(true)
   }
 
-  useModalBehavior(showModal, handleCloseModal)
+  // Escape no descarta lo escrito: solo «Cancelar» o la X lo hacen.
+  useModalBehavior(showModal, () => (formTouched ? setUnsavedWarning(true) : handleCloseModal()))
   useModalBehavior(Boolean(importReview) && !importing, () => setImportReview(null))
   useModalBehavior(showEquiposModal, () => setShowEquiposModal(false))
   useModalBehavior(showMantenimientosModal, () => setShowMantenimientosModal(false))
@@ -382,7 +391,7 @@ export default function Clientes() {
             <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Exportar CSV
           </button>
-          <button type="button" hidden={!canWrite} onClick={() => { setFormError(""); setShowModal(true) }} className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
+          <button type="button" hidden={!canWrite} onClick={() => { setFormError(""); setFormTouched(false); setUnsavedWarning(false); setShowModal(true) }} className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
             <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>
             Nuevo cliente
           </button>
@@ -781,6 +790,7 @@ export default function Clientes() {
                 </div>
               </div>
 
+{unsavedWarning && <Notice tone="warning">Tienes cambios sin guardar. Usa «Cancelar» para descartarlos o guarda el formulario.</Notice>}
               {formError && <Notice tone="error">{formError}</Notice>}
               <div className="flex gap-3 pt-2">
                 <button

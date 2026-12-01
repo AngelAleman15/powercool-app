@@ -340,3 +340,29 @@ test('push: sin servidor configurado no ofrece activar ni afirma envíos', async
   await expect(page.getByRole('button', { name: 'Activar notificaciones push' })).toBeDisabled()
   await expect(page.getByRole('heading', { name: 'Alertas internas' })).toBeVisible()
 })
+
+test('formularios: Escape no descarta lo escrito y Cancelar sí', async ({ page }) => {
+  await login(page, 'admin')
+  await page.goto('/clientes')
+  await page.getByRole('button', { name: 'Nuevo cliente' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('input[name="nombre"]').fill(`${RUN} borrador`)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByText('Tienes cambios sin guardar')).toBeVisible()
+  await expect(dialog.locator('input[name="nombre"]')).toHaveValue(`${RUN} borrador`)
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(dialog).toHaveCount(0)
+})
+
+test('doble clic en Crear cliente guarda un solo registro', async ({ page }) => {
+  await login(page, 'admin')
+  await page.goto('/clientes')
+  const name = `${RUN} doble`
+  await page.getByRole('button', { name: 'Nuevo cliente' }).click()
+  await page.getByRole('dialog').locator('input[name="nombre"]').fill(name)
+  await page.getByRole('dialog').getByRole('button', { name: 'Crear cliente' }).dblclick()
+  await expect(page.getByText('Cliente creado.')).toBeVisible()
+  await page.getByLabel('Buscar clientes').fill(name)
+  await expect(page.getByText(/Mostrando 1 - 1 de 1 clientes/)).toBeVisible()
+})
