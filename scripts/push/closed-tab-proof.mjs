@@ -37,6 +37,11 @@ try {
  }
  evidence.closedDuringReceipt=context.pages().every(p=>!p.url().startsWith(origin))
  if(!evidence.received)throw new Error('Provider acceptance did not become confirmed device receipt')
+ const reopened=await context.newPage();await reopened.goto(origin+'/configuracion');
+ await reopened.getByRole('region',{name:'Dispositivos con notificaciones'}).getByRole('button',{name:'Revocar dispositivo'}).first().click();
+ await reopened.getByText('No tienes dispositivos activos registrados.',{exact:true}).waitFor();
+ evidence.deviceRevocation=(await rpc('obtener_dispositivos_push')).filter(d=>!d.revoked_at).length===0;
+ if(!evidence.deviceRevocation)throw new Error('Own device revocation was not confirmed');
  evidence.result=evidence.displayed?'received_and_displayed':'received_without_display'
  console.log(JSON.stringify(evidence))
 } catch(error){evidence.result='blocked';evidence.error=error.message;console.log(JSON.stringify(evidence));process.exitCode=1}

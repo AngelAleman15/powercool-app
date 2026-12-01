@@ -1,8 +1,8 @@
 # Notificaciones y recordatorios — requisito confirmado
 
-El 2026-11-30 el propietario indicó que los avisos deben llegar también con la aplicación cerrada. Este requisito NO está satisfecho por el producto actual y constituye un bloqueo funcional P1 de entrega.
+El 2026-11-30 el propietario indicó que los avisos deben llegar también con la aplicación cerrada. Producción todavía no satisface este requisito. Sprint 03 agrega implementación y recepción real verificadas en staging para Chrome Windows; falta rollout autorizado y aceptación en los otros dispositivos elegidos.
 
-## Evidencia del comportamiento existente
+## Evidencia histórica al inicio del Sprint 02
 
 NotificationManager consulta datos cuando hay permiso del navegador, al recuperar foco y cada hora mientras el componente está montado. LocalNotifications revisa localStorage al montar y cada minuto. Los recordatorios y el historial de avisos son por navegador, no por cuenta compartida. scheduleNotification usa setTimeout del navegador. El service worker tiene un handler push, pero no hay PushManager.subscribe, registro servidor de suscripciones, VAPID, outbox, programador remoto ni envío Web Push.
 
