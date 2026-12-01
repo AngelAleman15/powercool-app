@@ -52,3 +52,5 @@ Fallo de DB antes de commit: rollback y comprobar ausencia de objetos/versiones 
 ## Medidas temporales recomendadas mientras producción siga vulnerable
 
 Solicitar al operador deshabilitar registro público y revisar cuentas/roles cuanto antes. Restringir acceso externo o suspender operaciones sensibles si no se puede aplicar autorización de DB inmediatamente. Proteger solo Vercel no protege la API pública de Supabase: revisar también RLS y grants/RPC. Respaldar antes de intervenir y rotar secretos solo si hay exposición confirmada o política de rotación. No se aplicó ninguna de estas acciones productivas en este sprint.
+
+Proveedor: [backups Supabase](https://supabase.com/docs/guides/platform/backups) recomienda exportaciones CLI/off-site en Free; no presupone backups restaurables desde panel en ese plan. Confirmar backups diarios/PITR y retención en el plan contratado. [Vercel Hobby](https://vercel.com/docs/plans/hobby) está limitado a uso personal no comercial; aprobar plan apto para esta aplicación empresarial antes del despliegue.

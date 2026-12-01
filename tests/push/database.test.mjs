@@ -81,3 +81,13 @@ test('Banned recipients and exhausted retries cannot be dispatched',async()=>{
  try{await db.query("update auth.users set banned_until=now()+interval '1 hour' where id=$1",[cfg.users.admin.id]);assert.equal((await service.rpc('autorizar_envio_push',{p_id:id,p_lease:job.lease_id})).data,false)}finally{await db.query('update auth.users set banned_until=null where id=$1',[cfg.users.admin.id])}
  await db.query("update private.push_outbox set attempts=5,lease_until=now()-interval '1 second' where id=$1",[id]);await service.rpc('reclamar_envios_push');assert.equal((await admin.rpc('obtener_envio_push',{p_id:id})).data.estado,'fallido');
 });
+
+test('Queued inventory notice loses authorization immediately after module revocation',async()=>{
+ await finishAllPending();const {client}=await login('owner');const sub=await register(client);assert.equal(sub.error,null);await prefs(client,{stock_bajo:true});
+ const source=randomUUID();await db.query("insert into repuestos(id,nombre,stock_actual,stock_minimo)values($1,'Push module fixture',0,1)",[source]);await service.rpc('programar_avisos_push');
+ const id=(await db.query('select id from private.push_outbox where source_id=$1 AND subscription_id=$2',[source,sub.data])).rows[0].id;const job=(await service.rpc('reclamar_envios_push',{p_limit:50})).data.find(j=>j.id===id);assert.ok(job);
+ const old=(await db.query("select can_access from role_permissions where role='owner' AND module='repuestos'")).rows[0];
+ try{await db.query("insert into role_permissions(role,module,can_access)values('owner','repuestos',false) on conflict(role,module) do update set can_access=false");assert.equal((await service.rpc('autorizar_envio_push',{p_id:id,p_lease:job.lease_id})).data,false)}finally{
+  if(old)await db.query("update role_permissions set can_access=$1 where role='owner' AND module='repuestos'",[old.can_access]);else await db.query("delete from role_permissions where role='owner' AND module='repuestos'");await prefs(client,{stock_bajo:false});await client.rpc('revocar_dispositivos_sesion_push');
+ }
+});
