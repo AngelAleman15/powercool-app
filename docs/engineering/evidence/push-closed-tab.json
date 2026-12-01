@@ -15,5 +15,6 @@
   },
   "state": "recibido_en_dispositivo",
   "closedDuringReceipt": true,
+  "deviceRevocation": true,
   "result": "received_and_displayed"
 }
