@@ -1,5 +1,6 @@
 // Service Worker para PowerCool PWA
-const CACHE_NAME = 'powercool-static-v5';
+const CACHE_NAME = 'powercool-static-v6';
+const PUSH_CACHE = 'powercool-push-receipts-v1';
 const urlsToCache = ['/icon-192.png', '/icon-512.png'];
 
 // Instalación del Service Worker
@@ -18,7 +19,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cacheName) => {
-          if (cacheName.startsWith('powercool-') && cacheName !== CACHE_NAME) {
+          if (cacheName.startsWith('powercool-') && cacheName !== CACHE_NAME && cacheName !== PUSH_CACHE) {
             return caches.delete(cacheName);
           }
         })
@@ -75,32 +76,45 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// Manejo de notificaciones push
+// Never trust notification text or navigation supplied in a payload.
+const PUSH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 self.addEventListener('push', (event) => {
-  const data = event.data ? event.data.json() : {};
-  const title = data.title || 'PowerCool';
-  const options = {
-    body: data.body || 'Nueva notificación',
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
-    vibrate: [200, 100, 200],
-    tag: data.tag || 'notification',
-    requireInteraction: true,
-    data: {
-      url: data.url || '/'
+  event.waitUntil((async () => {
+    let data;
+    try { data = event.data?.json(); } catch { return; }
+    if (data?.version !== 1 || !PUSH_ID.test(data.id || '') || !PUSH_ID.test(data.receiptToken || '')) return;
+    const cache = await caches.open(PUSH_CACHE);
+    const receiptUrl = self.location.origin + '/__push_received/' + data.id;
+    const previous = await cache.match(receiptUrl);
+    let displayed = !!previous;
+    if (!previous) {
+      try {
+        await self.registration.showNotification('PowerCool', {
+          body: 'Hay avisos pendientes. Abre PowerCool para revisarlos.',
+          icon: '/icon-192.png', badge: '/icon-192.png', tag: 'powercool:' + data.id,
+          renotify: false, data: { url: '/', id: data.id },
+        });
+        displayed = true;
+        await cache.put(receiptUrl, new Response(JSON.stringify({ displayedAt: Date.now() })));
+      } catch { displayed = false; }
     }
-  };
-
-  event.waitUntil(
-    self.registration.showNotification(title, options)
-  );
+    // Receipt means the browser ran this push handler, not that a person read it.
+    try {
+      await fetch('/api/push/receipt', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: data.id, token: data.receiptToken, displayed }), credentials: 'omit' });
+    } catch { /* The provider's accepted status is retained if acknowledgement is offline. */ }
+    // Keep only a bounded number of non-sensitive deduplication markers.
+    const keys = await cache.keys();
+    await Promise.all(keys.slice(0, Math.max(0, keys.length - 200)).map((key) => cache.delete(key)));
+  })());
 });
 
-// Manejo de clics en notificaciones
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  
-  event.waitUntil(
-    clients.openWindow(event.notification.data.url || '/')
-  );
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const existing = windows.find((client) => new URL(client.url).origin === self.location.origin);
+    if (existing) { await existing.navigate('/'); await existing.focus(); }
+    else await self.clients.openWindow('/');
+  })());
 });
