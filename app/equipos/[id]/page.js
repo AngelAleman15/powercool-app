@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useState, useRef } from "react"
 import { supabase } from "@/lib/supabase"
-import jsPDF from "jspdf"
-import html2canvas from "html2canvas"
 import QRCodeComponent from "@/components/QRCodeComponent"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -62,38 +60,9 @@ export default function EquipoPage({ params }) {
   }, [cargarEquipo])
 
   const exportarPDF = async (conHistorial) => {
-    const elementosACapturar = [fichaRef.current]
-    
-    if (conHistorial && historialRef.current) {
-      elementosACapturar.push(historialRef.current)
-    }
-
-    const pdf = new jsPDF()
-    let yOffset = 10
-
-    for (let i = 0; i < elementosACapturar.length; i++) {
-      const elemento = elementosACapturar[i]
-      
-      const canvas = await html2canvas(elemento, {
-        backgroundColor: '#f8fbff',
-        scale: 2
-      })
-
-      const imgData = canvas.toDataURL("image/png")
-      const imgWidth = 190
-      const imgHeight = (canvas.height * imgWidth) / canvas.width
-
-      if (i > 0 && yOffset + imgHeight > 280) {
-        pdf.addPage()
-        yOffset = 10
-      }
-
-      pdf.addImage(imgData, "PNG", 10, yOffset, imgWidth, imgHeight)
-      yOffset += imgHeight + 10
-    }
-
-    const nombreArchivo = `equipo-${equipo.marca}-${equipo.modelo}${conHistorial ? '-completo' : ''}.pdf`
-    pdf.save(nombreArchivo)
+    const { buildEquipmentPdf } = await import("@/lib/equipmentPdf")
+    const pdf = await buildEquipmentPdf({ equipo, historial, includeHistory: conHistorial, origin: window.location.origin, estadoOperativo: equipo.estado_operativo || "operativo" })
+    pdf.save(`equipo-${equipo.id}${conHistorial ? "-completo" : ""}.pdf`)
     setShowExportModal(false)
   }
 

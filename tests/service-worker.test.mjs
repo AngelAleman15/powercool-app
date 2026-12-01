@@ -8,7 +8,7 @@ function worker() {
   const listeners = {}; const writes = []; const deletions = []
   const scope = {
     self: { addEventListener: (name,cb) => { listeners[name]=cb }, location: { origin: 'https://powercool.test' }, skipWaiting() {}, clients: { claim() {} } },
-    caches: { keys: async()=>['powercool-v4','powercool-static-v5','other-app'], delete: async name=>{ deletions.push(name) }, open: async()=>({ put: async request=>{ writes.push(request.url) } }), match: async()=>null },
+    caches: { keys: async()=>['powercool-v4','powercool-static-v5','powercool-static-v6','powercool-push-receipts-v1','other-app'], delete: async name=>{ deletions.push(name) }, open: async()=>({ put: async request=>{ writes.push(request.url) } }), match: async()=>null },
     URL, Response, fetch: async()=>new Response('static resource'),
   }
   runInNewContext(source,scope)
@@ -29,5 +29,5 @@ test('Static resources are cached and only PowerCool legacy caches are removed',
   assert.equal(writes.length,1)
   let activation
   listeners.activate({waitUntil(p){activation=p}});await activation
-  assert.deepEqual(deletions,['powercool-v4'])
+  assert.deepEqual(deletions,['powercool-v4','powercool-static-v5'])
 })
