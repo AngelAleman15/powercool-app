@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
 import Notice from "@/components/Notice"
 import { supabase } from "@/lib/supabase"
-import { PUSH_RPC, backendConfigured, getCurrentSubscription, getPermission, getPushSupport, subscribeToPush, unsubscribeFromPush } from "@/lib/pushClient"
+import { DELIVERY_LABELS, PUSH_RPC, backendConfigured, getCurrentSubscription, getDeliveryStatus, getPermission, getPushSupport, listDevices, removeDevice, requestTestPush, subscribeToPush, unsubscribeFromPush } from "@/lib/pushClient"
 
 type Preferences = { mantenimientos: boolean; equipos_criticos: boolean; stock_bajo: boolean; dias_anticipacion: number }
 type SubscriptionState = "checking" | "active" | "inactive"
+type Device = { id?: string; endpoint: string; user_agent?: string | null; created_at?: string | null; last_used_at?: string | null }
+type TestState = { id: string; estado: string; detalle: string } | null
 
 const DEFAULT_PREFERENCES: Preferences = { mantenimientos: true, equipos_criticos: true, stock_bajo: true, dias_anticipacion: 1 }
 
@@ -26,6 +28,12 @@ function StatusPill({ tone, children }: { tone: "ok" | "warn" | "off"; children:
   return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${tones[tone]}`}>{children}</span>
 }
 
+function describeUserAgent(userAgent: string) {
+  const browser = /Edg\//.test(userAgent) ? "Edge" : /Chrome\//.test(userAgent) ? "Chrome" : /Firefox\//.test(userAgent) ? "Firefox" : /Safari\//.test(userAgent) ? "Safari" : "Navegador"
+  const system = /Android/.test(userAgent) ? "Android" : /iPhone|iPad/.test(userAgent) ? "iPhone/iPad" : /Windows/.test(userAgent) ? "Windows" : /Mac OS/.test(userAgent) ? "Mac" : /Linux/.test(userAgent) ? "Linux" : ""
+  return system ? `${browser} en ${system}` : browser
+}
+
 export default function PushNotificationsPanel() {
   const support = useSyncExternalStore(noopSubscribe, () => JSON.stringify(getPushSupport()), () => JSON.stringify({ supported: false, reason: "server" }))
   const { supported, reason } = JSON.parse(support) as { supported: boolean; reason: string | null }
@@ -38,10 +46,38 @@ export default function PushNotificationsPanel() {
   const [notice, setNotice] = useState("")
   const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES)
   const [savingPreferences, setSavingPreferences] = useState(false)
+  const [devices, setDevices] = useState<Device[]>([])
+  const [currentEndpoint, setCurrentEndpoint] = useState("")
+  const [devicesError, setDevicesError] = useState("")
+  const [testState, setTestState] = useState<TestState>(null)
+  const [sendingTest, setSendingTest] = useState(false)
 
   const refreshSubscription = useCallback(() => getCurrentSubscription()
-    .then((current) => setSubscription(current && serverReady ? "active" : "inactive"))
+    .then((current) => {
+      setCurrentEndpoint(current?.endpoint || "")
+      setSubscription(current && serverReady ? "active" : "inactive")
+    })
     .catch(() => setSubscription("inactive")), [serverReady])
+
+  const refreshDevices = useCallback(() => {
+    if (!serverReady) return Promise.resolve()
+    return listDevices()
+      .then((rows) => { setDevicesError(""); setDevices(rows as Device[]) })
+      .catch(() => setDevicesError("No se pudieron cargar los dispositivos."))
+  }, [serverReady])
+
+  useEffect(() => { void refreshDevices() }, [refreshDevices])
+
+  // Consulta el estado real del envío de prueba hasta que el servidor informe un resultado final.
+  useEffect(() => {
+    if (!testState || testState.estado !== "pendiente") return
+    const timer = window.setTimeout(() => {
+      void getDeliveryStatus(testState.id)
+        .then((status) => setTestState({ id: testState.id, ...status }))
+        .catch(() => setTestState({ ...testState, estado: "desconocido", detalle: "No se pudo consultar el estado del envío." }))
+    }, 2000)
+    return () => window.clearTimeout(timer)
+  }, [testState])
 
   useEffect(() => { void refreshSubscription() }, [refreshSubscription])
 
@@ -55,9 +91,11 @@ export default function PushNotificationsPanel() {
   const enable = async () => {
     setBusy(true); setError(""); setNotice("")
     try {
-      await subscribeToPush()
+      const created = await subscribeToPush()
+      setCurrentEndpoint(created.endpoint)
       setSubscription("active")
       setNotice("Notificaciones push activadas en este dispositivo.")
+      void refreshDevices()
     } catch (caught) {
       const failure = caught as { kind?: string; permission?: string }
       setError(failure.kind === "permission"
@@ -72,10 +110,36 @@ export default function PushNotificationsPanel() {
     try {
       await unsubscribeFromPush()
       setSubscription("inactive")
+      setCurrentEndpoint("")
       setNotice("Notificaciones push desactivadas en este dispositivo.")
+      void refreshDevices()
     } catch {
       setError("El servidor no confirmó la baja. La suscripción sigue activa; inténtalo nuevamente.")
     } finally { setBusy(false) }
+  }
+
+  const forgetDevice = async (device: Device) => {
+    setError(""); setNotice("")
+    const isCurrent = device.endpoint === currentEndpoint
+    try {
+      if (isCurrent) await unsubscribeFromPush()
+      else await removeDevice(device.endpoint)
+      if (isCurrent) { setSubscription("inactive"); setCurrentEndpoint("") }
+      setNotice("Dispositivo quitado.")
+    } catch {
+      setError("El servidor no confirmó la baja del dispositivo.")
+    }
+    void refreshDevices()
+  }
+
+  const sendTest = async () => {
+    setSendingTest(true); setError(""); setNotice(""); setTestState(null)
+    try {
+      const id = await requestTestPush()
+      setTestState({ id: String(id), estado: "pendiente", detalle: "" })
+    } catch {
+      setError("El servidor no aceptó la notificación de prueba.")
+    } finally { setSendingTest(false) }
   }
 
   const savePreferences = async () => {
@@ -108,6 +172,35 @@ export default function PushNotificationsPanel() {
           ? <button type="button" onClick={disable} disabled={busy} className="min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">{busy ? "Desactivando…" : "Desactivar en este dispositivo"}</button>
           : <button type="button" onClick={enable} disabled={!canEnable || busy} className="min-h-10 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{busy ? "Activando…" : "Activar notificaciones push"}</button>}
       </div>
+
+      {subscription === "active" && (
+        <div className="rounded-lg border border-slate-200 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><p className="text-sm font-semibold text-slate-800">Notificación de prueba</p><p className="mt-0.5 text-xs text-slate-500">El estado lo informa el servidor; que figure como entregada al servicio no garantiza que el dispositivo la muestre.</p></div>
+            <button type="button" onClick={sendTest} disabled={sendingTest || testState?.estado === "pendiente"} className="min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">{sendingTest ? "Solicitando…" : "Enviar prueba"}</button>
+          </div>
+          {testState && <p role="status" className="mt-3 text-sm text-slate-700">Estado: <strong>{DELIVERY_LABELS[testState.estado as keyof typeof DELIVERY_LABELS] || "Sin confirmar"}</strong>{testState.detalle ? ` · ${testState.detalle}` : ""}</p>}
+        </div>
+      )}
+
+      {serverReady && (
+        <div className="rounded-lg border border-slate-200 p-4">
+          <p className="text-sm font-semibold text-slate-800">Dispositivos con notificaciones</p>
+          {devicesError && <p role="alert" className="mt-2 text-sm text-red-700">{devicesError}</p>}
+          {!devicesError && devices.length === 0 && <p className="mt-2 text-sm text-slate-500">Ningún dispositivo tiene las notificaciones activas.</p>}
+          <ul className="mt-2 divide-y divide-slate-100">
+            {devices.map((device) => (
+              <li key={device.endpoint} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-slate-800">{device.user_agent ? describeUserAgent(device.user_agent) : "Dispositivo"}{device.endpoint === currentEndpoint && <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">Este dispositivo</span>}</p>
+                  {device.created_at && <p className="text-xs text-slate-500">Activado el {new Date(device.created_at).toLocaleDateString("es-UY")}</p>}
+                </div>
+                <button type="button" onClick={() => forgetDevice(device)} className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Quitar</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <fieldset disabled={preferencesDisabled} className="rounded-lg border border-slate-200 p-4 disabled:opacity-60">
         <legend className="px-1 text-sm font-semibold text-slate-800">Qué avisos recibir</legend>
